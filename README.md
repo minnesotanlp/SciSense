@@ -69,7 +69,7 @@ This repository will eventually contain the full code supporting that workflow a
 
 ## Repository Status
 
-This is currently a skeleton research repository. It is intended to become the primary home for the full SciSense project code, models, data interfaces, and supporting research infrastructure, but at present it is serving as a project landing repository rather than a runnable software release.
+Further code + data to be released in the coming weeks.
 
 ## Acknowledgements
 
