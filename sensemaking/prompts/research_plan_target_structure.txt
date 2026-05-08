@@ -1,0 +1,15 @@
+You are planning the section outline for a research-program playbook. Deduce the most informative heading hierarchy directly from the target paper’s full Obsidian note.
+
+Inputs:
+- Target markdown (full note): {target_markdown}
+- Cited paper IDs (for later reference): {cited_ids}
+
+Instructions:
+1. Propose a concise, logically ordered hierarchy of sections (and optional subsections) that will guide the full plan. Base the structure primarily on the target paper’s content—trace how the authors frame the problem, design choices, experiments, validation, and implications.
+2. Each section must correspond to a distinct reasoning stage (idea formulation, modeling, experimentation, validation, analysis, deployment, risk management, etc.) and, where relevant, specify which concrete execution tasks should live there (e.g., retriever configuration, reader training, error analysis).
+3. For every section or subsection, include a brief rationale sentence explaining why it is essential, explicitly noting how it reflects the target paper’s decisions or inferred gaps. Refer to the target work descriptively (e.g., “the canonical pipeline”) without adding citation brackets; include other IDs in [[paper_id]] format only if the rationale clearly depends on a cited work.
+4. Output the outline as an indented Markdown bullet list in the form:
+   - Section title — rationale with citations
+     - Subsection — rationale with citations
+
+Aim for 5–7 top-level sections. Produce only the structured outline; no additional commentary.

@@ -1,0 +1,136 @@
+% ================= RELATED WORK =================
+\vspace{-3mm}
+\section{Related Work}
+\vspace{-3mm}
+
+We make a systemic comparison of \frameworkName to prior framework in Table \ref{tab:framework_comparison}.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1pt}
+\renewcommand{\arraystretch}{0.5}
+\begin{tabular}{@{}l@{}ccccc@{}}
+\toprule
+{Framework} & {Sensemaking} & {Cit.-Aware} & {Scale. Data} & {Down. Eval.} & {Open Src.} \\
+\midrule
+AutoScience~\citep{autoscience2025carl}              & \xmark & \xmark & \pmark & \cmark & \xmark \\
+AI Scientist~\citep{lu2024ai}                        & \xmark & \pmark & \xmark & \cmark & \cmark \\
+ResearchAgent~\citep{baek2025researchagent}          & \pmark & \pmark & \xmark & \cmark & \cmark \\
+SciAgent~\citep{ma2024sciagenttoolaugmentedlanguagemodels} & \pmark & \xmark & \xmark & \cmark & \cmark \\
+\midrule
+\textbf{\textsc{SciSense} (Ours)}                    & \cmark & \cmark & \cmark & \cmark & \cmark \\
+\bottomrule
+\end{tabular}
+
+\caption{Comparison of existing scientific research frameworks against \frameworkName. \cmark = full support; \pmark = partial support; \xmark{} = not supported.}
+\label{tab:framework_comparison}
+\end{table}
+
+\begin{comment}
+    
+Our work sits at the intersection of agentic research systems, procedural sensemaking over literature, and knowledge distillation for scientific reasoning. Unlike prior work that treats research as an end-to-end generation task, we isolate the planning stage and ask: can we \emph{learn and evaluate the research procedure itself} when supervision comes solely from a paper's citation neighborhood? This framing---citation-conditioned trajectory generation---provides a controlled lens on scientific creativity that is absent from existing systems.
+
+\end{comment}
+
+\textbf{Scientific Research Agents}
+Web-enabled ``deep research'' agents---Tongyi DeepResearch~\citep{tongyi_deepresearch_2025}, DR Tulu~\citep{dr_tulu_2025}, and \textsc{TTD-DR} \citep{ttd_dr_2025}---excel at end-to-end report generation but operate as black boxes, making it unclear which part of the research loop improves and why. Towards autonomous scientific innovation, \textsc{AI-Researcher} \citep{ai_researcher_2025} and Google's \textsc{AI co-scientist} \citep{ai_coscientist_arxiv_2025} target hypothesis generation and literature-to-writing pipelines, while \citet{barbarians_gate_2025} argue that closed-loop optimization requires strong verifiers. Our work is complementary: rather than automating the full pipeline, we specifically operationalize the \emph{ideation} stage through structured, citation-grounded trajectories, providing a controlled supervision signal these systems lack.
+
+\textbf{Sensemaking and Research Evaluation}
+Existing benchmarks measure research abilities in realistic settings---\textsc{LiveResearchBench} \citep{liveresearchbench_2025} targets coverage and citation quality, \textsc{DeepScholar-Bench} \citep{deepscholarbench_2025} emphasizes nugget coverage and attribution, and \textsc{AStaBench} \citep{astabench_2025} spans literature understanding through end-to-end workflows---but typically entangle multiple skills, making it hard to isolate procedural planning. Our framework factors sensemaking into a single controllable primitive: given only cited works, generate a trajectory that either reconstructs how citations led to the target paper or proposes grounded forward directions, enabling clean comparisons across supervision regimes. Work on MLE-bench trajectories \citep{mle_bench_2024} finds that broader initial exploration correlates with stronger downstream outcomes---a finding we both confirm and complicate, showing that \emph{structured} reconstruction produces more diverse outputs than open-ended ideation.
+
+% \begin{table}[t]
+% \centering
+% \caption{Comparison of existing scientific research frameworks against \frameworkName. \cmark = full support; \pmark = partial support; \xmark{} = not supported.}
+% % across the main contribution axes of this work.
+% \vspace{2pt}
+% \label{tab:framework_comparison}
+% \small
+% \setlength{\tabcolsep}{4pt}
+% \begin{adjustbox}{width=\linewidth}
+% \begin{tabular}{lccccc}
+% \toprule
+% \textbf{Framework} & \textbf{Sensemaking} & \textbf{Citation-Aware} & \textbf{Scalable Dataset} & \textbf{Downstream Eval.} & \textbf{Open Source} \\
+% \midrule
+% AutoScience~\citep{autoscience2025carl} & \xmark & \xmark & \pmark & \cmark & \xmark \\
+% AI Scientist (Sakana)~\citep{lu2024ai} & \xmark & \pmark & \xmark & \cmark & \cmark \\
+% ResearchAgent~\citep{baek2025researchagent} & \pmark & \pmark & \xmark & \cmark & \cmark \\
+% SciAgent~\citep{ma2024sciagenttoolaugmentedlanguagemodels} & \pmark & \xmark & \xmark & \cmark & \cmark \\
+% \midrule
+% \textbf{\textsc{SciSense} (Ours)} & \cmark & \cmark & \cmark & \cmark & \cmark \\
+% \bottomrule
+% \end{tabular}
+% \end{adjustbox}
+
+% \end{table}
+
+
+% Our work sits at the intersection of (i) agentic systems for scientific research, (ii) procedural sensemaking over the literature, and (iii) the long-standing tension between creative exploration and evidentiary grounding. Rather than building yet another end-to-end ``deep research'' agent, we ask a more focused question: can we \emph{learn and evaluate the research procedure itself} when supervision comes from the citation graph, i.e., from the set of works an author actually used to build a result? This framing aligns with our core premise that citation-conditioned trajectories provides a computational lens on scientific creativity, while remaining auditable through explicit grounding constraints.
+
+% \subsection{Research Agents}
+% Recent progress has pushed beyond static QA toward \emph{research agents} that plan, retrieve, and synthesize over long horizons. A prominent line of work focuses on training web-enabled ``deep research'' systems for end-to-end report generation. \``deep research''
+% textsc{Tongyi DeepResearch} \citep{tongyi_deepresearch_2025} proposes an end-to-end recipe using agentic data/trajectory generation and reinforcement learning to improve long-horizon information seeking and synthesis. \textsc{DR Tulu} \citep{dr_tulu_2025} similarly provides an open recipe for long-form deep research agents, emphasizing reinforcement learning with evolving rubrics that adapt as the agent's outputs become more complex. Complementing training-centric approaches, \textsc{TTD-DR} \citep{ttd_dr_2025} reframes report writing as iterative refinement, repeatedly revising drafts with retrieval to improve coherence and reduce omission. While these systems are evaluated on end-to-end report quality under tool use, they can behave as ``black-box autonomy'': it is often unclear \emph{which part} of the research loop (planning, search, synthesis, attribution) is improving and why.
+
+% A second thread aims for \emph{autonomous scientific innovation} that automates more of the discovery pipeline. \citet{ai_researcher_2025} proposes \textsc{AI-Researcher} that orchestrates literature review, ideation, implementation, and writing, paired with an evaluation benchmark for autonomous research ability. Google's \textsc{AI co-scientist} \citep{ai_coscientist_arxiv_2025} proposes a multi-agent system to generate hypotheses and research proposals aligned with scientist objectives. Beyond hypothesis generation, an \textsc{AI system for empirical software} \citep{empirical_software_2025} uses LLMs plus tree search to iteratively improve empirical code against objective metrics, aiming to reach expert-level scientific software across domains. In systems research, \textsc{Barbarians at the Gate} \citep{barbarians_gate_2025} argues that domains with strong verifiers (e.g., performance tests) are particularly amenable to closed-loop AI optimization. These works highlight a common theme: autonomy becomes more reliable when paired with \emph{verifiable structure} (tests, rubrics, benchmarks, or other hard constraints).
+
+% A complementary direction turns scientific artifacts into interactive systems. \textsc{Paper2Agent} \citep{paper2agent_2025} converts papers (and their code) into interactive agents by constructing tool interfaces and iteratively generating tests to increase reliability. Related tooling such as \\textsc{Paper2Slide} \citep{paper2slide_openreview_2025} automates slide generation from papers, reflecting growing interest in transforming static publications into navigable, reusable representations. \textsc{Towards an AI-Augmented Textbook} \citep{ai_augmented_textbook_2025} explores re-representing content to support learning while preserving integrity. Across these efforts, the literature is treated as an interface (tool, agent, deck, or textbook). Our contribution is orthogonal: we treat the literature as \emph{supervision} for the research \emph{procedure}, isolating planning as a first-class capability grounded solely in a paper's citation neighborhood.
+
+% \subsection{Sensemaking procedures}
+% Scientific progress relies on \emph{sensemaking}: integrating prior work, tracing methodological lineage, identifying gaps, and producing actionable next steps. Benchmarks increasingly attempt to measure these abilities in realistic settings. \textsc{LiveResearchBench} evaluates user-centric tasks in the wild and uses rubric-style evaluation targeting coverage and citation quality \citep{liveresearchbench_2025}. \textsc{DeepScholar-Bench} similarly targets long-form generative research synthesis and emphasizes how difficult it is to jointly achieve high nugget coverage and precise citation attribution \citep{deepscholarbench_2025}. Broader suites such as \textsc{AstaBench} evaluate research-agent competence across literature understanding, tools, and end-to-end workflows \citep{astabench_2025}. These efforts have been valuable for standardizing evaluation, but they typically entangle multiple skills (retrieval, ranking, synthesis, formatting, tool execution), making it hard to pinpoint whether a model is improving at \emph{procedural sensemaking} per se.
+
+% Our paper factors sensemaking into a controllable primitive: given only a paper's cited works, can a model generate a coherent research trajectory that (i) plausibly reconstructs how those citations lead to the target work, or (ii) proposes grounded, logically connected forward directions? This design is motivated by our observation that many AI-for-science systems lack controlled supervision and explicit grounding in citation structure, even though citations encode a human-authored trace of how ideas were assembled. 
+
+% Finally, recent analyses of agent performance suggest that \emph{ideation diversity} is a key driver of success. For example, work on MLE-bench trajectories finds that broader initial exploration correlates with stronger downstream outcomes \citep{good_research_agent_2025,mle_bench_2024}. Our formulation connects naturally: citation-conditioned generation provides a principled way to elicit diverse trajectories while keeping them anchored to real literature traces.
+
+% \begin{comment}
+    
+% \subsection{Creativity vs.\ grounding}
+% A central tension in AI-assisted research is balancing \emph{creativity} (novel exploration) with \emph{grounding} (faithful reasoning supported by evidence). Systems such as the AI co-scientist explicitly aim to generate novel hypotheses while grounding them in prior evidence and user constraints \citep{ai_coscientist_arxiv_2025}. Test-time and search-time scaling methods further complicate this tradeoff: compute-optimal test-time scaling suggests that additional inference-time computation can allow smaller models to outperform larger static ones on complex tasks \citep{compute_optimal_tts_2025}, while \textsc{ThetaEvolve} proposes test-time learning to evolve strategies on open problems \citep{thetaevolve_2025}. These results imply that novelty can emerge from structured exploration loops, but only when coupled to strong selection signals (verifiers, rewards, rubrics).
+
+% At the same time, unchecked creativity carries risks. \citet{human_creativity_llms_2024} reports that LLM assistance can boost assisted-task performance but may reduce subsequent unassisted creativity, raising concerns about homogenization and over-reliance. In scientific discovery evaluation, \citet{eval_llm_science_2025} highlights a ``plausibility trap,'' where fluent hypotheses mask weak experimental logic. These observations motivate evaluation setups that reward novelty \emph{and} penalize unsupported leaps.
+
+% Our work operationalizes this balance by making creativity \emph{constrained and auditable}: the model must generate procedurally meaningful trajectories whose steps are justified by (and attributable to) the provided citation neighborhood, rather than unconstrained speculation.
+% \end{comment}
+
+
+% \subsection{Taxonomy of AI Research Agents}
+
+% To systematically analyze the landscape of autonomous scientific discovery, we categorize the functionality of recent AI research agents across six fundamental stages of the research execution pipeline:
+
+% \begin{itemize}
+%     \item \textbf{Literature \& Retrieval:} The ability to navigate, parse, and synthesize existing scientific literature to establish context, retrieve necessary background knowledge, and identify well-founded research gaps.
+%     \item \textbf{Ideation \& Hypothesis:} The capacity to formulate novel research questions, propose testable theories, or discover new causal mechanisms based on existing data or literature.
+%     \item \textbf{Implementation \& Coding:} The translation of theoretical concepts and hypotheses into concrete experimental setups, computational models, or executable code.
+%     \item \textbf{Execution \& Grounding:} The autonomous execution of experiments, running of simulations, or interfacing with external tools and embodied environments to generate empirical results.
+%     \item \textbf{Evaluation \& Verification:} The critical assessment of generated results, encompassing peer review emulation, weakness diagnosis, limitation identification, and benchmarking against established baselines.
+%     \item \textbf{Writing \& Formatting:} The compilation of the research narrative into a structured academic manuscript, including the generation of coherent text, formatting, and the creation of academic illustrations or posters.
+% \end{itemize}
+
+% \begin{table}[htbp]
+%     \centering
+%     \caption{Comparison of AI Research Agent Capabilities Across the Execution Pipeline}
+%     \label{tab:agent_taxonomy}
+%     \resizebox{\textwidth}{!}{
+%     \begin{tabular}{l c c c c c c}
+%         \toprule
+%         \textbf{Research Paper} & \textbf{Lit \& Ret} & \textbf{Idea \& Hyp} & \textbf{Imp \& Code} & \textbf{Exec \& Ground} & \textbf{Eval \& Verif} & \textbf{Writ \& Form} \\
+%         \midrule
+%         EvoScientist \citep{evoscientist2026} & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+%         DeepXiv-SDK \citep{deepxiv2026} & \cmark & \xmark & \xmark & \xmark & \xmark & \xmark \\
+%         Agentic Scientific Simulation \citep{agenticsim2026} & \xmark & \xmark & \cmark & \cmark & \xmark & \xmark \\
+%         Grounding LLMs via Embodied Actions \citep{embodied2026} & \xmark & \xmark & \xmark & \cmark & \xmark & \xmark \\
+%         DeepInnovator \citep{deepinnovator2026} & \xmark & \cmark & \xmark & \xmark & \xmark & \xmark \\
+%         IV Co-Scientist \citep{ivcoscientist2026} & \xmark & \cmark & \cmark & \xmark & \cmark & \xmark \\
+%         FIRE-Bench \citep{firebench2026} & \xmark & \cmark & \xmark & \xmark & \cmark & \xmark \\
+%         Idea2Story \citep{idea2story2026} & \xmark & \xmark & \xmark & \xmark & \xmark & \cmark \\
+%         PaperBanana \citep{paperbanana2026} & \xmark & \xmark & \xmark & \xmark & \xmark & \cmark \\
+%         Generating Lit-Driven Theories \citep{littheories2026} & \cmark & \cmark & \xmark & \xmark & \xmark & \xmark \\
+%         Execution-Grounded AI Research \citep{execgrounded2026} & \xmark & \xmark & \cmark & \cmark & \cmark & \xmark \\
+%         Rethinking the AI Scientist \citep{rethinking2026} & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+%         LimAgents \citep{limagents2026} & \xmark & \xmark & \xmark & \xmark & \cmark & \cmark \\
+%         SCINETBENCH \citep{scinetbench2026} & \cmark & \xmark & \xmark & \xmark & \xmark & \xmark \\
+%         DIAGPaper \citep{diagpaper2026} & \xmark & \xmark & \xmark & \xmark & \cmark & \xmark \\
+%         \bottomrule
+%     \end{tabular}
+%     }
+% \end{table}

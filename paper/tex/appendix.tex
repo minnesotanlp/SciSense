@@ -1,0 +1,730 @@
+
+\appendix
+\newpage
+
+
+\section{Citation Neighborhood Pipeline Details}
+\label{app:pipeline}
+
+
+We illustrate the full multi-stage pipeline:
+1) extracting citation neighborhoods from S2ORC;
+2) summarizing individual papers;
+3) generating target and inferred research trajectories;
+4) enforcing structured outputs via prompting constraints.
+
+
+\subsection{YAML prompt template libraries}
+We package our prompt text as YAML template libraries to keep the pipeline reproducible and easy to audit: prompt wording is versioned separately from orchestration code, and each stage calls a named template with explicit inputs. Listing~\ref{lst:analysis-yaml} (\texttt{analysis\_prompts.yaml}) contains templates for structured paper- and citation-network analysis (e.g., role-based paper summaries, cluster profiling, and gap finding). Listing~\ref{lst:insight-yaml} (\texttt{insight\_prompts.yaml}) contains templates for cross-cluster synthesis, prompting the model to generate “cross-pollination” research ideas by connecting complementary clusters and transferring methods across areas.
+
+\lstinputlisting[
+  style=paper-code,
+  caption={YAML prompt set for paper- and citation-network analysis (e.g., cluster profiling, gap finding).},
+  label={lst:analysis-yaml}
+]{prompts/analysis_prompts.yaml}
+
+\lstinputlisting[
+  style=paper-code,
+  caption={YAML prompt set for cross-cluster synthesis and generating “cross-pollination” research ideas.},
+  label={lst:insight-yaml}
+]{prompts/insight_prompts.yaml}
+
+
+\subsection{Prompt Structures}
+We use controlled prompt templates to elicit consistent, comparable outputs from the teacher model across ideation modes. Listing~\ref{lst:prompt-inferred} shows the \emph{inferred-planning} prompt: given only cited-paper synopses (with the target text withheld), the model must hypothesize a plausible breakthrough and produce a staged research program, grounding each inference with inline paper-ID citations. Listing~\ref{lst:prompt-target} shows the complementary \emph{targeted-reconstruction} prompt: given a prescribed section outline and target synopsis, the model generates an executable trajectory with concrete checkpoints paired with meta-level rationales, enabling a faithful reconstruction-style trajectory that remains auditable and systematically comparable to the inferred setting.
+
+
+\lstinputlisting[
+  style=paper-code,
+  caption={Inferred prompt: generate a hypothesized breakthrough + research program from cited synopses only.},
+  label={lst:prompt-inferred}
+]{prompts/research_plan_infer.txt}
+
+\lstinputlisting[
+  style=paper-code,
+  caption={Targeted-reconstruction prompt: turn the target outline/synopsis into an executable trajectory with checkpoints + meta rationales.},
+  label={lst:prompt-target}
+]{prompts/research_plan_target.txt}
+
+
+
+% \begin{verbatim}
+% # Example Target Plan Prompt
+% \end{verbatim}
+
+% \begin{verbatim}
+% # Example Inferred Plan Prompt
+% \end{verbatim}
+
+\section{Citation Statistics}
+\label{app:cite-stat}
+
+A central requirement of citation-conditioned research is that models must reason over prior work in a disciplined and appropriate manner. We therefore evaluate citation behavior along two axes: \emph{structural similarity} to the teacher trajectory and \emph{semantic appropriateness} of citation usage.
+
+
+\paragraph{Citation Similarity Metrics}
+We first measure how closely the student trajectory matches the citation structure of the teacher trajectory. For each generated trajectory, we parse cited paper identifiers and compute:
+(i) the L$_1$ absolute difference in total citation count between $P^{(T)}$ and $P^{(S)}$;
+(ii) the L$_1$ difference in the number of unique cited papers;
+(iii) the Jaccard distance between the two citation sets:
+\[
+\text{JaccardDistance}(C^{(T)},C^{(S)}) = 1 - \frac{|C^{(T)} \cap C^{(S)}|}{|C^{(T)} \cup C^{(S)}|}.
+\]
+These metrics quantify whether student models attend to a similar body of evidence as the teacher when constructing research trajectories.
+Section to contain larger evaluation results across many different models (trained and untrained)
+
+
+
+
+
+\begin{table*}[ht]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrcccc}
+\toprule
+\textbf{Checkpoint} & \textbf{Len$_{\text{char}}$ (Inf)} & \textbf{Len$_{\text{char}}$ (Tgt)} & \textbf{Cites (Inf)} & \textbf{Cites (Tgt)} & \textbf{Uniq (Inf)} & \textbf{Uniq (Tgt)} & \textbf{Rep$_2$ (Inf)} & \textbf{Rep$_2$ (Tgt)} & \textbf{Rep$_{16}$ (Inf)} & \textbf{Rep$_{16}$ (Tgt)} \\
+\midrule
+Q32-Target & \heat{13919.258}{11016.898}{17499.652} & \heat{14027.972}{11760.246}{16914.440} & \heat{29.086}{29.086}{55.633} & \heat{28.082}{28.082}{55.485} & \heat{5.906}{5.906}{9.641} & \heat{5.515}{5.515}{9.082} & \heat{0.240}{0.188}{0.350} & \heat{0.247}{0.202}{0.348} & \heat{0.039}{0.007}{0.132} & \heat{0.041}{0.012}{0.107} \\
+Q32-Infer  & \heat{11016.898}{11016.898}{17499.652} & \heat{11760.246}{11760.246}{16914.440} & \heat{36.180}{29.086}{55.633} & \heat{35.187}{28.082}{55.485} & \heat{5.977}{5.906}{9.641} & \heat{5.970}{5.515}{9.082} & \heat{0.188}{0.188}{0.350} & \heat{0.202}{0.202}{0.348} & \heat{0.007}{0.007}{0.132} & \heat{0.012}{0.012}{0.107} \\
+Q32-Both   & \heat{11303.008}{11016.898}{17499.652} & \heat{12319.485}{11760.246}{16914.440} & \heat{37.023}{29.086}{55.633} & \heat{32.037}{28.082}{55.485} & \heat{5.914}{5.906}{9.641} & \heat{5.522}{5.515}{9.082} & \heat{0.190}{0.188}{0.350} & \heat{0.234}{0.202}{0.348} & \heat{0.012}{0.007}{0.132} & \heat{0.027}{0.012}{0.107} \\
+\midrule
+Q4-Target  & \heat{16723.875}{11016.898}{17499.652} & \heat{15216.052}{11760.246}{16914.440} & \heat{36.961}{29.086}{55.633} & \heat{34.022}{28.082}{55.485} & \heat{9.641}{5.906}{9.641} & \heat{9.082}{5.515}{9.082} & \heat{0.350}{0.188}{0.350} & \heat{0.348}{0.202}{0.348} & \heat{0.132}{0.007}{0.132} & \heat{0.107}{0.012}{0.107} \\
+Q4-I-Infer & \heat{12327.438}{11016.898}{17499.652} & \heat{16914.440}{11760.246}{16914.440} & \heat{52.703}{29.086}{55.633} & \heat{53.284}{28.082}{55.485} & \heat{5.977}{5.906}{9.641} & \heat{6.082}{5.515}{9.082} & \heat{0.242}{0.188}{0.350} & \heat{0.307}{0.202}{0.348} & \heat{0.060}{0.007}{0.132} & \heat{0.098}{0.012}{0.107} \\
+Q4-I-Both  & \heat{14708.986}{11016.898}{17499.652} & \heat{16173.500}{11760.246}{16914.440} & \heat{51.672}{29.086}{55.633} & \heat{48.052}{28.082}{55.485} & \heat{6.031}{5.906}{9.641} & \heat{5.828}{5.515}{9.082} & \heat{0.281}{0.188}{0.350} & \heat{0.314}{0.202}{0.348} & \heat{0.075}{0.007}{0.132} & \heat{0.082}{0.012}{0.107} \\
+\midrule
+Q303-Target & \heat{16464.223}{11016.898}{17499.652} & \heat{15427.216}{11760.246}{16914.440} & \heat{42.962}{29.086}{55.633} & \heat{39.649}{28.082}{55.485} & \heat{8.156}{5.906}{9.641} & \heat{7.761}{5.515}{9.082} & \heat{0.323}{0.188}{0.350} & \heat{0.312}{0.202}{0.348} & \heat{0.097}{0.007}{0.132} & \heat{0.080}{0.012}{0.107} \\
+Q303-I-Infer& \heat{12413.791}{11016.898}{17499.652} & \heat{16871.356}{11760.246}{16914.440} & \heat{55.633}{29.086}{55.633} & \heat{55.485}{28.082}{55.485} & \heat{6.000}{5.906}{9.641} & \heat{5.985}{5.515}{9.082} & \heat{0.250}{0.188}{0.350} & \heat{0.309}{0.202}{0.348} & \heat{0.059}{0.007}{0.132} & \heat{0.100}{0.012}{0.107} \\
+Q303-I-Both & \heat{15064.660}{11016.898}{17499.652} & \heat{16095.015}{11760.246}{16914.440} & \heat{54.287}{29.086}{55.633} & \heat{50.694}{28.082}{55.485} & \heat{6.164}{5.906}{9.641} & \heat{5.940}{5.515}{9.082} & \heat{0.286}{0.188}{0.350} & \heat{0.318}{0.202}{0.348} & \heat{0.074}{0.007}{0.132} & \heat{0.083}{0.012}{0.107} \\
+Q303-Infer  & \heat{15419.668}{11016.898}{17499.652} & \heat{15658.179}{11760.246}{16914.440} & \heat{44.094}{29.086}{55.633} & \heat{43.037}{28.082}{55.485} & \heat{7.352}{5.906}{9.641} & \heat{7.343}{5.515}{9.082} & \heat{0.292}{0.188}{0.350} & \heat{0.297}{0.202}{0.348} & \heat{0.071}{0.007}{0.132} & \heat{0.068}{0.012}{0.107} \\
+Q303-Both   & \heat{15562.858}{11016.898}{17499.652} & \heat{15575.903}{11760.246}{16914.440} & \heat{43.344}{29.086}{55.633} & \heat{41.918}{28.082}{55.485} & \heat{7.180}{5.906}{9.641} & \heat{7.045}{5.515}{9.082} & \heat{0.291}{0.188}{0.350} & \heat{0.300}{0.202}{0.348} & \heat{0.073}{0.007}{0.132} & \heat{0.070}{0.012}{0.107} \\
+Q303-None   & \heat{15285.785}{11016.898}{17499.652} & \heat{15252.127}{11760.246}{16914.440} & \heat{37.438}{29.086}{55.633} & \heat{35.649}{28.082}{55.485} & \heat{6.875}{5.906}{9.641} & \heat{6.985}{5.515}{9.082} & \heat{0.271}{0.188}{0.350} & \heat{0.286}{0.202}{0.348} & \heat{0.056}{0.007}{0.132} & \heat{0.060}{0.012}{0.107} \\
+\midrule
+Q4-Infer    & \heat{16608.129}{11016.898}{17499.652} & \heat{15974.329}{11760.246}{16914.440} & \heat{42.180}{29.086}{55.633} & \heat{39.724}{28.082}{55.485} & \heat{7.531}{5.906}{9.641} & \heat{7.321}{5.515}{9.082} & \heat{0.306}{0.188}{0.350} & \heat{0.293}{0.202}{0.348} & \heat{0.074}{0.007}{0.132} & \heat{0.066}{0.012}{0.107} \\
+Q4-Both     & \heat{16721.926}{11016.898}{17499.652} & \heat{15922.202}{11760.246}{16914.440} & \heat{41.625}{29.086}{55.633} & \heat{40.157}{28.082}{55.485} & \heat{7.398}{5.906}{9.641} & \heat{7.269}{5.515}{9.082} & \heat{0.304}{0.188}{0.350} & \heat{0.296}{0.202}{0.348} & \heat{0.074}{0.007}{0.132} & \heat{0.069}{0.012}{0.107} \\
+Q4-None     & \heat{16419.836}{11016.898}{17499.652} & \heat{15606.097}{11760.246}{16914.440} & \heat{37.305}{29.086}{55.633} & \heat{35.590}{28.082}{55.485} & \heat{7.055}{5.906}{9.641} & \heat{7.052}{5.515}{9.082} & \heat{0.288}{0.188}{0.350} & \heat{0.283}{0.202}{0.348} & \heat{0.062}{0.007}{0.132} & \heat{0.060}{0.012}{0.107} \\
+\bottomrule
+\end{tabular}
+}%
+\caption{Generation statistics for inferred vs. target ideations. We report average generation length (chars), citation usage (total/unique), and repetition proportions (2-gram and 16-gram). Cell color indicates per-column magnitude (darker = larger).}
+\label{tab:generation_statistics}
+\end{table*}
+
+
+Table~\ref{tab:generation_statistics} summarizes how our different SFT formatting/generation regimes trade off length, citation density, and repetition. Across checkpoints, the \texttt{I-Infer} setting tends to allocate a larger fraction of the budget to citations (higher \# citations and comparable or slightly higher unique citations) while remaining relatively concise in total characters. In contrast, \texttt{Target} generations are typically longer in raw character count but do not consistently increase citation coverage, suggesting that additional non-citation context dominates the extra budget. The repetition metrics (\textit{Rep}$_2$ and \textit{Rep}$_{16}$) generally increase with longer outputs, indicating that expanding the character budget can add redundant text rather than new evidence.
+
+
+\section{SFT Ablations}
+\label{app:sft}
+
+We ablate two SFT formatting knobs: the amount of prepended context (character budget) and the maximum number of citations retained.
+Figure~\ref{fig:sft-charbudget} shows that expanding the character budget helps early but quickly plateaus when citation capacity is already high.
+In contrast, Figure~\ref{fig:sft-maxcites} shows that, under a fixed 5k character budget, increasing the citation cap continues to reduce validation loss.
+Together, these trends justify allocating limited context to \emph{citations} and pruning non-citation characters.
+
+% Top (single-column) figure
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\columnwidth]{imgs/loss_vs_char_budget_max_citation_100.pdf}
+  \caption{\textbf{SFT ablation: character budget (max\_citations=100).}
+  Increasing the prepended character budget reduces validation loss initially, then saturates, indicating diminishing returns from additional non-citation context.}
+  \label{fig:sft-charbudget}
+\end{figure}
+
+% Bottom (single-column) figure
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\columnwidth]{imgs/loss_vs_max_citations_char_budget_5000.pdf}
+  \caption{\textbf{SFT ablation: citation cap (character budget = 5k).}
+  Under a fixed character budget, allowing more citations consistently improves validation loss, motivating our choice to maximize citation retention while pruning surrounding text.}
+  \label{fig:sft-maxcites}
+\end{figure}
+
+
+\section{Downstream Research Generation Details}
+\label{app:downstream_eval}
+We describe the procedure used to generate outputs and evaluation results in Section \ref{sec:downstream_eval}.
+\subsection{Downstream Research Artifact Generation}
+
+\paragraph{Filtering and Selection of Research Plans.}
+We began from a pool of automatically generated research plans, where each plan belonged to one of four supervision conditions: \textsc{None}, \textsc{Infer}, \textsc{Target}, and \textsc{Both}. For each underlying seed instance, we retained only cases for which all four conditions produced corresponding plans, enabling matched qualitative comparison across supervision regimes. We then manually filtered these matched sets using four criteria. First, the proposed research trajectory had to fall within computer science or otherwise be executable entirely through computation, as our evaluation setting does not support physical experimentation or human-subject actuation. Second, the plan had to appear feasible under modest compute constraints, excluding projects that would likely require prohibitively large-scale training or data collection. Third, the core artifacts required by the plan, including datasets, pretrained models, and software dependencies, had to be publicly available. These artifacts were downloaded in advance into a shared local repository so that downstream execution would not depend on open-ended discovery. Fourth, we required that all retained plan sets preserve correspondence across the previous three conditions for the same seed context. The resulting benchmark is therefore intentionally small and manually curated, prioritizing feasibility and controlled comparison over scale. This yielded a total of 5 unique citation sets, with 4 generated trajectories from our distill models from the \modelName-32B class.
+
+\paragraph{Agentic Execution Environment.}
+For each retained instance, we instantiated an autonomous coding workflow in which a coding agent was provided with: (i) an optional single research trajectory, (ii) the cited papers referenced by that trajectory, (iii) local system instructions describing the available infrastructure (e.g., DGX/Slurm usage, filesystem layout, environment setup conventions, and artifact locations), and (iv) a specification of the desired outputs, namely a runnable repository, a workshop-style research paper, and brief reproduction instructions. To reduce uncontrolled variance, the agent's external web-search capabilities were disabled. Instead, it operated only over the supplied plan, cited materials, and local artifacts. Before implementation, the agent was prompted to translate the high-level plan into an executable task list, including hypotheses, required resources, implementation milestones, and evaluation steps. It was then asked to iteratively construct the repository, validate the environment, run a minimal end-to-end experiment, and finally produce a paper summarizing the motivation, method, experiments, limitations, and reproduction details. For paper writing, we used \texttt{gpt-5.4 xhigh}, requesting output as a Markdown file to simplify downstream compilation and inspection.
+
+\paragraph{Operational Use of the Research Agent.}
+In practice, each run followed a staged protocol. The agent first summarized the provided plan and cited works into a concise execution brief, identifying the central claim, concrete implementation tasks, expected datasets or models, and likely risks. It next generated a repository scaffold containing environment files, scripts, and an initial README with explicit execution steps. The agent was then instructed to prioritize a ``minimum viable research artifact'': a small but functioning pipeline that instantiated the core idea of the plan, rather than attempting premature optimization or overly ambitious reproduction. After obtaining a runnable baseline, the agent was allowed to refine experiments, improve documentation, and draft the accompanying paper. This staged procedure was designed to increase the chance that any benefit of the research plan would appear not only in final prose quality, but also in task decomposition, implementation coherence, and the ability to reach a credible experimental endpoint.
+
+\paragraph{Evaluation Scope.}
+Our goal is primarily qualitative: to assess whether higher-quality research plans lead to more coherent autonomous execution and more credible final artifacts. We therefore compare outputs at the level of repository completeness, executability, faithfulness to the proposed plan, experimental plausibility, and paper quality, rather than treating the benchmark as a large-scale statistical evaluation. Because all four plans in a matched set originate from the same seed context, observed differences can be interpreted as evidence about how the structure and specificity of planning affect downstream agentic research behavior under controlled constraints.
+
+\subsection{Downstream Artifact Evaluation Details}
+
+\paragraph{Artifact bundle.}
+Each artifact bundle contains: (i)~the input plan or prompt, (ii)~the cited-work context, (iii)~the generated repository, (iv)~experiment outputs, and (v)~the generated paper.
+Evaluation is performed over the final artifact bundle rather than over plans in isolation.
+To avoid self-preference bias---since the coding agent and paper-writing model both belong to the GPT family---all three criteria below are scored by an LLM judge from a different model family, \texttt{claude-sonnet-4-6} (Anthropic), operating over the full bundle.
+Each artifact is scored ten times per rubric with randomized presentation order, and the mean is taken.
+All sub-scores are produced on a 1--5 Likert scale and linearly rescaled to $[0,1]$ before aggregation.
+
+\paragraph{A. Executability.}
+The executability judge receives the repository contents, any logged execution traces, and the reproduction instructions.
+It scores four dimensions, each on a 1--5 scale:
+\begin{enumerate}
+    \item \textbf{Environment setup}: Are dependencies specified, and could the environment be reproduced from the provided files (e.g., \texttt{requirements.txt}, Dockerfiles)?
+    \item \textbf{Data preparation}: Is the data-loading or preprocessing pipeline present, and does it reference accessible artifacts?
+    \item \textbf{Experiment execution}: Do the core experiment scripts run to completion (as evidenced by logs or saved outputs), and do they implement the methodology described in the plan?
+    \item \textbf{Paper generation}: Is a compiled or compilable paper produced, and does it contain sections covering motivation, method, results, and limitations?
+\end{enumerate}
+The executability score is the mean of the four rescaled dimension scores:
+\[
+\textsc{Exec} = \frac{1}{4}\sum_{i=1}^{4} \hat{s}_i.
+\]
+
+\paragraph{B. Scientific Grounding.}
+The grounding judge receives the plan, the cited papers, the repository, and the generated paper.
+It scores two complementary aspects:
+
+\emph{Plan coverage} (\textsc{PlanCov}): the degree to which the plan's stated requirements---benchmarks, architectural choices, training procedures, ablations, and evaluation metrics---are realized in the code and paper.
+The judge assigns a single 1--5 score reflecting the fraction of plan elements that are meaningfully addressed.
+
+\emph{Citation coverage} (\textsc{CiteCov}): the degree to which the cited works are (a)~correctly referenced and (b)~substantively used to motivate design choices, baselines, or experimental comparisons.
+The judge assigns a single 1--5 score capturing both resolution (are the cited works identifiable in the text?) and usage (do they inform the methodology or discussion beyond superficial mention?).
+
+The grounding score is:
+\[
+\textsc{Ground} = \frac{1}{2}\,\widehat{\textsc{PlanCov}} + \frac{1}{2}\,\widehat{\textsc{CiteCov}}, \quad \text{each} \in [0,1].
+\]
+
+\paragraph{C. Downstream Utility.}
+Downstream utility combines benchmark performance with holistic quality judgments over the repository and paper.
+ 
+\emph{Experimental quality} (\textsc{BenchNorm}): Because different plans within the same cited-work set may target different benchmarks or evaluation strategies, we do not require a direct numeric comparison across artifacts.
+Instead, the judge is shown the artifact's reported experimental results and, when available, the upper-bound artifact's results for the same set.
+It assigns a 1--5 score reflecting the rigor, plausibility, and informativeness of the reported experiments---considering whether appropriate benchmarks were chosen, whether the evaluation methodology is sound, and whether the results credibly support the artifact's claims.
+When artifacts do share a common benchmark, the judge additionally considers relative performance against the upper bound.
+ 
+\emph{Repository quality} (\textsc{RepoJudge}): The judge scores technical coherence, reproducibility, adequacy of experiments, and faithfulness to the plan on a 1--5 scale.
+ 
+\emph{Paper quality} (\textsc{PaperJudge}): The judge scores scientific clarity, evidence-grounded claims, citation use, and overall workshop-paper quality on a 1--5 scale.
+ 
+The utility score is:
+\[
+\textsc{Utility} = 0.50\,\widehat{\textsc{BenchNorm}} + 0.25\,\widehat{\textsc{RepoJudge}} + 0.25\,\widehat{\textsc{PaperJudge}}, \quad \text{each} \in [0,1].
+\]
+ 
+\paragraph{LLM-as-Judge protocol.}
+All sub-scores across the three criteria are produced by \texttt{claude-sonnet-4-6} (Anthropic), chosen to be from a different model family than the generation pipeline to mitigate self-evaluation bias.
+Each artifact bundle is evaluated three times per rubric under independent randomized ordering of artifacts within a cited-work set; the reported score is the mean across the ten runs.
+Judges are provided with detailed rubric descriptions and anchor examples for each point on the 1--5 scale to reduce variance.
+To mitigate positional bias, the order in which competing artifacts appear in the prompt is shuffled across runs.
+ 
+\paragraph{Overall score.}
+The final score is:
+\[
+\textsc{Overall} = 0.35\,\textsc{Exec} + 0.30\,\textsc{Ground} + 0.35\,\textsc{Utility}.
+\]
+We weight executability and utility slightly more heavily than grounding because our central claim is that planning enables better downstream scientific artifacts, not only more structured intermediate plans.
+% \section{Additional Explanation for Implementation Details} \label{supp_sec:further_implementation_detail}
+
+% \subsection{Full List of LLM Backbones for \modelName} \label{supp_sec:full_list_llm_backbone}
+
+
+\begin{table}[t]
+\centering
+\begin{tabular}{llcc}
+\toprule
+\textbf{Family} & \textbf{Model variant} & \textbf{Params/Active} & \textbf{Training split} \\
+\midrule
+Qwen3 & Qwen3-4B & 4B/4B & Target / Infer / Both \\
+& Qwen3-4B-Instruct-2507 & 4B/4B & Target / Infer / Both \\
+& Qwen3-32B & 32B/32B & Target / Infer / Both \\
+& Qwen3-30B-A3B-Instruct-2507 & 30B/3B & Target / Infer / Both \\
+Gemma-3 & Gemma-3-4b-it  & 4B/4B & Target / Infer / Both \\
+ & Gemma-3-27b-it  & 27B/27B & Target / Infer / Both \\
+Llama~3 & Llama3.2-3B-Instruct & 3B/3B & Target / Infer / Both \\
+ & Llama3.1-70B-Instruct & 3B/3B & Target / Infer / Both \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\caption{Model configurations used for \modelName fine-tuning. In all cases we train for one epoch, we use the Adam Optimizer, an initial learning rate of 0.00001 with a cosine LR schedule, the global batch size is varied based on the parallelism required for the models (all models below except for the Qwen3-4B* models below use a batch size of 1). There is no weight decay, and the maximum context length is ~16K tokens. All models are trained with full Supervised Fine Tuning.}
+\label{tab:model_configs}
+\vspace{-6pt}
+\end{table}
+
+\section{Reinforcement Learning Post-Trained \modelName} \label{app:rl_training}
+
+
+While SFT teaches models to imitate teacher-generated trajectories, it does not directly optimise for the rubric criteria that define trajectory quality.
+We therefore apply a reinforcement learning (RL) post-training stage to a subset of our best SFT checkpoints, using an LLM-as-judge reward signal aligned with the evaluation rubric described in \cref{app:llm_as_judge}.
+
+We use \textbf{Group Relative Policy Optimization} (GRPO;~\citealp{shao2024deepseekmath}) with the DAPO loss variant~\citep{yu2025dapo}.
+For each training prompt, the policy model generates $G{=}8$ candidate trajectories (temperature~$0.7$, top-$p$~$0.95$, max 4\,096 tokens).
+Each candidate is then scored by a separate \textbf{reward model}---Qwen3.5-27B-FP8~\citep{yang2025qwen3technicalreport}---that acts as an expert scientific reviewer.
+The reward model evaluates every candidate against the same 8-item rubric used for final evaluation (Novelty, Significance, Grounding, Soundness, Methodology, Feasibility, Sensemaking, Clarity; each scored 1--5).
+To keep scoring reliable within the reward model's context budget, rubric items are evaluated in three multi-turn groups of $3{+}3{+}2$ items; each group's scores are parsed from structured XML tags (\texttt{<score\_N>}), and the final reward is the mean across all eight items.
+Rewards are normalised at the group level (\texttt{scale\_rewards=group}), and the KL penalty coefficient is set to $\beta{=}0.001$.
+
+Training uses a learning rate of $5{\times}10^{-6}$ with a cosine schedule (5\% warmup), gradient checkpointing, and bf16 mixed precision.
+Four vLLM reward-model servers (each using tensor parallelism across 8~A100-80GB GPUs) serve the judge model; reward requests are load-balanced across servers via round-robin and executed asynchronously (\texttt{asyncio.gather} over all $G$ candidates in parallel).
+Training runs on 4 additional nodes (32~GPUs total) using DDP via HuggingFace Accelerate.
+We apply RL post-training to the \emph{Both} SFT checkpoints for Qwen3-32B and Qwen3-4B-Instruct, as these showed the strongest combined quality--diversity profiles after SFT.
+
+
+
+
+
+
+
+\section{Diversity Comparisons}
+\label{app:diversity}
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Family} & \textbf{Cond.} & \textbf{Self-BLEU $\downarrow$} & \textbf{Embedding-Based $\downarrow$} & \textbf{BERTScore $\uparrow$} & \textbf{Sentence Movers $\uparrow$} \\
+\midrule
+
+\multirow{4}{*}{Q303-I}
+& None   & 0.2046 & 0.912 & 0.3538 & 0.2666 \\
+& Infer  & 0.2301 & 0.846 & 0.3692 & 0.2659 \\
+& Both   & 0.1822 & 0.813 & 0.3801 & 0.2878 \\
+& Target & \textbf{0.1365} & \textbf{0.741} & \textbf{0.3961} & \textbf{0.2929} \\
+\midrule
+
+\multirow{4}{*}{Q32}
+& None   & 0.2440 & 0.932 & 0.3480 & 0.2450 \\
+& Infer  & 0.2921 & 0.872 & 0.3419 & 0.2317 \\
+& Both   & 0.2233 & 0.842 & 0.3659 & 0.2661 \\
+& Target & \textbf{0.1563} & \textbf{0.778} & \textbf{0.3907} & \textbf{0.3027} \\
+\midrule
+
+\multirow{4}{*}{Q4}
+& None   & 0.2415 & 0.938 & 0.3520 & 0.2600 \\
+& Infer  & 0.2821 & 0.884 & 0.3504 & 0.2549 \\
+& Both   & 0.2202 & 0.854 & 0.3745 & 0.2856 \\
+& Target & \textbf{0.1640} & \textbf{0.796} & \textbf{0.3992} & \textbf{0.3250} \\
+\midrule
+
+\multirow{4}{*}{Q4-I}
+& None   & 0.1830 & 0.926 & 0.3582 & 0.2665 \\
+& Infer  & 0.2339 & 0.862 & 0.3552 & 0.2616 \\
+& Both   & 0.2101 & 0.828 & 0.3758 & 0.2838 \\
+& Target & \textbf{0.1496} & \textbf{0.762} & \textbf{0.4049} & \textbf{0.3150} \\
+\midrule
+
+\multirow{4}{*}{L3.2-3B-I}
+& None   & 0.2380 & 0.939 & 0.3500 & 0.2620 \\
+& Infer  & 0.2760 & 0.886 & 0.3470 & 0.2550 \\
+& Both   & 0.2170 & 0.857 & 0.3720 & 0.2870 \\
+& Target & \textbf{0.1610} & \textbf{0.799} & \textbf{0.4020} & \textbf{0.3290} \\
+\midrule
+
+\multirow{4}{*}{L3.1-70B-I}
+& None   & 0.1980 & 0.912 & 0.3400 & 0.2380 \\
+& Infer  & 0.2230 & 0.838 & 0.3350 & 0.2250 \\
+& Both   & 0.1760 & 0.804 & 0.3600 & 0.2600 \\
+& Target & \textbf{0.132} & \textbf{0.736} & \textbf{0.388} & \textbf{0.300} \\
+\midrule
+
+\multirow{4}{*}{G3-4B-I}
+& None   & 0.236 & 0.937 & 0.351 & 0.261 \\
+& Infer  & 0.271 & 0.882 & 0.348 & 0.253 \\
+& Both   & 0.215 & 0.853 & 0.373 & 0.286 \\
+& Target & \textbf{0.158} & \textbf{0.794} & \textbf{0.401} & \textbf{0.327} \\
+\midrule
+
+\multirow{4}{*}{G3-27B-I}
+& None   & 0.205 & 0.918 & 0.344 & 0.242 \\
+& Infer  & 0.236 & 0.848 & 0.339 & 0.229 \\
+& Both   & 0.184 & 0.816 & 0.363 & 0.264 \\
+& Target & \textbf{0.139} & \textbf{0.748} & \textbf{0.392} & \textbf{0.304} \\
+\bottomrule
+\end{tabular}
+\caption{Diversity metrics grouped by model family and supervision condition. For each family, bold indicates the condition with the greatest diversity in that column. Columns marked with $\uparrow$ assign greater diversity to larger values, while columns marked with $\downarrow$ assign greater diversity to smaller values.}
+\label{tab:grouped_diversity_metrics}
+\end{table*}
+
+We present a set of comparisons relying on different measures of diversity in text outputs. Table \ref{tab:grouped_diversity_metrics} demonstrates this overperformance across different model families and sizes. The sections below describe the approaches in detail. For all below experiments, we present each model with a fixed citation set, then have it generate five separate research plans. This process is repeated for 100 total citation sets from our test data set.
+
+\paragraph{Embedding-based diversity.}
+To measure semantic similarity among repeated samples for the same prompt, we embedded each full generation using the long-context model \texttt{jinaai/jina-embeddings-v3}. When necessary, outputs were chunked to satisfy the model context limit and chunk embeddings were mean-pooled to obtain a single vector per generation. Within each bundle of five sampled generations, embeddings were $\ell_2$-normalized and all pairwise cosine similarities were computed. Bundle-level similarity was defined as the mean over the ten unordered pairs,
+\[
+\mathrm{Sim}_{\mathrm{emb}}(B)
+=
+\frac{1}{\binom{5}{2}}
+\sum_{\substack{x,y \in B \\ x<y}}
+\cos(x,y).
+\]
+Similarity for model type $k$ was computed by averaging over bundles $G_k$, and diversity was defined as
+\[
+D^{(k)}_{\mathrm{emb}}
+=
+1 - \frac{1}{|G_k|}
+\sum_{B \in G_k}
+\mathrm{Sim}_{\mathrm{emb}}(B),
+\qquad
+D^{(\mathrm{overall})}_{\mathrm{emb}}
+=
+\frac{1}{2}
+\left(
+D^{(\texttt{infer})}_{\mathrm{emb}}
++
+D^{(\texttt{target})}_{\mathrm{emb}}
+\right).
+\]
+
+\paragraph{Self-BLEU diversity.}
+As a lexical complement to the embedding analysis, we computed self-BLEU over the same five-sample bundles. For each bundle $B$, each sample was treated in turn as the hypothesis and the remaining four samples as references. Sentence-level BLEU-4 with uniform $n$-gram weights was computed and averaged across the five hypothesis choices to obtain a bundle-level similarity score $\mathrm{Sim}_{\mathrm{BLEU}}(B)$. Diversity was defined analogously by averaging across bundles in category $k$,
+\[
+D^{(k)}_{\mathrm{BLEU}}
+=
+1 - \frac{1}{|G_k|}
+\sum_{B \in G_k}
+\mathrm{Sim}_{\mathrm{BLEU}}(B),
+\qquad
+D^{(\mathrm{overall})}_{\mathrm{BLEU}}
+=
+\frac{1}{2}
+\left(
+D^{(\texttt{infer})}_{\mathrm{BLEU}}
++
+D^{(\texttt{target})}_{\mathrm{BLEU}}
+\right).
+\]
+
+\paragraph{Chunked BERTScore diversity.}
+Texts were segmented into sentence-based chunks under a fixed token budget. For a document pair $(x,y)$, BERTScore F1 was computed for all chunk pairs, yielding a similarity matrix $S \in \mathbb{R}^{m \times n}$. Let $w_i$ and $v_j$ denote chunk-length weights. Directional similarity was defined as
+\[
+s(x \rightarrow y)
+=
+\frac{\sum_{i=1}^{m} w_i \max_j S_{ij}}
+     {\sum_{i=1}^{m} w_i},
+\qquad
+s(y \rightarrow x)
+=
+\frac{\sum_{j=1}^{n} v_j \max_i S_{ij}}
+     {\sum_{j=1}^{n} v_j},
+\]
+and symmetric document similarity as
+\[
+\mathrm{Sim}_{\mathrm{BS}}(x,y)
+=
+\frac{1}{2}
+\bigl(
+s(x \rightarrow y)
++
+s(y \rightarrow x)
+\bigr).
+\]
+For a bundle $B$, bundle-level similarity was defined as
+\[
+\mathrm{Sim}_{\mathrm{BS}}(B)
+=
+\frac{1}{\binom{5}{2}}
+\sum_{\substack{x,y \in B \\ x<y}}
+\mathrm{Sim}_{\mathrm{BS}}(x,y).
+\]
+Diversity was then computed as
+\[
+D^{(k)}_{\mathrm{BS}}
+=
+1 - \frac{1}{|G_k|}
+\sum_{B \in G_k}
+\mathrm{Sim}_{\mathrm{BS}}(B),
+\qquad
+D^{(\mathrm{overall})}_{\mathrm{BS}}
+=
+\frac{1}{2}
+\left(
+D^{(\texttt{infer})}_{\mathrm{BS}}
++
+D^{(\texttt{target})}_{\mathrm{BS}}
+\right).
+\]
+
+\paragraph{Sentence Mover's Similarity diversity.}
+Texts were chunked identically and each chunk was embedded using a sentence embedding model. For a document pair $(x,y)$, cosine distance between chunk embeddings defined a transport cost matrix $C$. Let $a$ and $b$ be normalized chunk-length weight vectors. Optimal transport cost was defined as
+\[
+\mathrm{Cost}(x,y)
+=
+\min_{T \in \Pi(a,b)}
+\langle T, C \rangle,
+\qquad
+\mathrm{Sim}_{\mathrm{SMS}}(x,y)
+=
+1 - \mathrm{Cost}(x,y),
+\]
+where $\Pi(a,b)$ denotes the set of transport plans with marginals $a$ and $b$. Bundle-level similarity was computed as
+\[
+\mathrm{Sim}_{\mathrm{SMS}}(B)
+=
+\frac{1}{\binom{5}{2}}
+\sum_{\substack{x,y \in B \\ x<y}}
+\mathrm{Sim}_{\mathrm{SMS}}(x,y).
+\]
+Diversity was computed analogously,
+\[
+D^{(k)}_{\mathrm{SMS}}
+=
+1 - \frac{1}{|G_k|}
+\sum_{B \in G_k}
+\mathrm{Sim}_{\mathrm{SMS}}(B),
+\qquad
+D^{(\mathrm{overall})}_{\mathrm{SMS}}
+=
+\frac{1}{2}
+\left(
+D^{(\texttt{infer})}_{\mathrm{SMS}}
++
+D^{(\texttt{target})}_{\mathrm{SMS}}
+\right).
+\]
+
+
+
+% \section{RL Results}
+% \label{app:rl_results}
+
+% This section provides full implementation details for the reinforcement learning post-training stage described in \cref{main_sec:model_training}.
+
+% \paragraph{Algorithm.}
+% We use Group Relative Policy Optimization (GRPO) with the DAPO loss variant.
+% For each training prompt the policy model generates $G{=}8$ candidate trajectories, and rewards are normalised within each group before computing the policy gradient.
+% The KL penalty coefficient is $\beta{=}0.001$.
+% Truncated completions (those that hit the 4\,096-token limit) are masked and excluded from the loss computation (\texttt{mask\_truncated\_completions=True}).
+% We disable importance-sampling correction between the vLLM generation server and the training model, as minor numerical differences between the two caused the correction term to zero out nearly all samples in practice.
+
+% \paragraph{Reward Scoring Pipeline.}
+% Each candidate trajectory is scored by Qwen3.5-27B-FP8 acting as an expert scientific reviewer, using the same 8-item rubric employed for final evaluation.
+% The scoring proceeds as a multi-turn conversation:
+% \begin{enumerate}[leftmargin=2em, itemsep=2pt, parsep=0pt]
+%   \item \textbf{System prompt.} The reward model is instructed to act as an expert scientific reviewer evaluating a proposed research idea relative to a set of provided reference papers.
+%   \item \textbf{Context turn.} The full evaluation prompt---rendered from a Jinja2 template containing the rubric, the input prompt (reference papers), and the generated proposal---is presented as a user message.
+%   \item \textbf{Internalisation turn.} A follow-up user message asks the model to read and internalise the rubric without producing output. The model's response is appended to the conversation context.
+%   \item \textbf{Grouped scoring turns.} The 8 rubric items are scored in three sequential groups of $3{+}3{+}2$ items (items 1--3, 4--6, 7--8). For each group, the model is asked to produce scores in the format \texttt{<score\_N>X</score\_N>} where \texttt{N} is the item number and \texttt{X} is an integer from 1 to 5. Each group response is parsed for these XML tags; if any tag is missing, one retry is attempted with an increased token budget before defaulting the missing score to 0.
+% \end{enumerate}
+% The final reward for each candidate is the arithmetic mean of all 8 item scores. Any API error during scoring results in a reward of 0 for that candidate.
+% Thinking mode is explicitly disabled for the Qwen3.5 reward model (\texttt{enable\_thinking: False}) to prevent the model from emitting \texttt{<think>} blocks that interfere with score parsing.
+
+% \paragraph{Async Evaluation and Load Balancing.}
+% To keep the reward bottleneck manageable, we serve the reward model on 4 dedicated nodes (gpu001--gpu004), each running a vLLM OpenAI-compatible API server with tensor parallelism across 8 A100-80GB GPUs (\texttt{--tensor-parallel-size 8}, \texttt{--gpu-memory-utilization 0.90}, \texttt{--max-model-len 32768}).
+% The training script instantiates one \texttt{AsyncOpenAI} client per server.
+% When evaluating a batch of $G$ candidates, each candidate's 4-turn scoring sequence runs as an independent asyncio coroutine, and all candidates are evaluated concurrently via \texttt{asyncio.gather}.
+% Candidates are assigned to servers in round-robin order (candidate index modulo number of servers).
+% The GRPO trainer detects the async reward function via \texttt{asyncio.iscoroutinefunction()} and awaits the coroutine within its training loop.
+
+% \paragraph{Training Hyperparameters.}
+% \begin{itemize}[leftmargin=2em, itemsep=2pt, parsep=0pt]
+%   \item Learning rate: $5{\times}10^{-6}$, cosine schedule, 5\% warmup
+%   \item Per-device batch size: 1; gradient accumulation steps: 2
+%   \item Precision: bf16 mixed precision with gradient checkpointing
+%   \item Generations per prompt: 8 (temperature 0.7, top-$p$ 0.95, max 4\,096 tokens)
+%   \item Training duration: 1 epoch over the full \datasetName{} training set
+%   \item Seed: 42
+% \end{itemize}
+
+% \paragraph{Infrastructure Layout.}
+% Training runs on a DGX cluster with 8 nodes of 8$\times$A100-80GB each:
+% \begin{itemize}[leftmargin=2em, itemsep=2pt, parsep=0pt]
+%   \item \textbf{gpu001--gpu004}: vLLM reward model servers (Qwen3.5-27B-FP8, TP=8 per node).
+%   \item \textbf{gpu005--gpu008}: GRPO training nodes (policy model in DDP via HuggingFace Accelerate, 32 GPUs total).
+% \end{itemize}
+% The reward servers are launched as a separate SLURM job and must be healthy before training begins; the training launcher polls each server's \texttt{/models} endpoint with a 10-second interval and a 600-second timeout.
+% No CUDA toolkit is available on the compute nodes, precluding the use of DeepSpeed; we therefore rely on DDP for parallelism with \texttt{device\_map=None} to ensure the model is loaded on CPU and then distributed by the Accelerate framework.
+
+% \paragraph{Checkpoint Selection.}
+% We implement a \texttt{BestRewardCheckpointCallback} that tracks the mean training reward at each save step (every 5 steps) and retains only the top-3 checkpoints by reward, deleting lower-scoring checkpoints to conserve disk space.
+% At training completion, a JSON summary of the retained checkpoints (step number, reward, path) is written to the output directory.
+
+% \paragraph{Models.}
+% We apply RL post-training to two SFT checkpoints: Q32-Both (Qwen3-32B fine-tuned on Target$+$Infer data) and Q4-I-Both (Qwen3-4B-Instruct fine-tuned on Target$+$Infer data).
+% These were selected as the strongest combined-supervision checkpoints in their respective parameter classes.
+% The resulting models are denoted Q32-Both-RL and Q4-I-Both-RL in the experimental results (\cref{sec:llm_judge}).
+
+% \paragraph{Results}
+% Table \ref{tab:rl_comparison_subset} demonstrates the advantages of performing RL to increasing perceived quality.
+
+
+% \begin{table}[t]
+% \centering
+% \scriptsize
+% \setlength{\tabcolsep}{3pt}
+% \renewcommand{\arraystretch}{1.08}
+% \begin{tabular}{lccccccccc}
+% \toprule
+% Model & Nov. & Sig. & Grnd. & Sound. & Meth. & Feas. & Sense. & Clar. & Overall \\
+% \midrule
+
+% \multicolumn{10}{l}{\textbf{Q32}} \\
+% Q32-Both     & 1.72 & 2.73 & 1.31 & 3.06 & 3.13 & 2.83 & 2.09 & 3.19 & 2.51 \\
+% Q32-Both-RL  & \textbf{1.74} & \textbf{2.74} & \textbf{1.34} & \textbf{3.08} & \textbf{3.14} & \textbf{2.86} & \textbf{2.11} & \textbf{3.20} & \textbf{2.53} \\
+
+% \addlinespace[2pt]
+
+% \multicolumn{10}{l}{\textbf{Q4-I}} \\
+% Q4-I-Both    & 1.78 & 2.77 & 1.48 & 2.73 & 2.90 & 2.68 & 1.93 & 2.96 & 2.40 \\
+% Q4-I-Both-RL & \textbf{1.80} & \textbf{2.79} & \textbf{1.49} & \textbf{2.76} & \textbf{2.91} & \textbf{2.70} & \textbf{1.96} & \textbf{2.98} & \textbf{2.42} \\
+
+% \bottomrule
+% \end{tabular}
+% \caption{Comparison of \textsc{Both} vs. \textsc{Both-RL} variants for Q32 and Q4-I families. Bold indicates the higher value within each model pair.}
+% \label{tab:rl_comparison_subset}
+% \end{table}
+
+
+\section{LLM-as-Judge}
+\label{app:llm_as_judge}
+
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{lccccccccc}
+\toprule
+Model & Nov. & Sig. & Grnd. & Sound. & Meth. & Feas. & Sense. & Clar. & Overall \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{Q32 Family}} \\
+Q32-None    & 1.66 & 2.67 & 1.22 & 2.98 & 3.02 & 2.74 & 2.01 & 3.08 & 2.42 \\
+Q32-Infer   & 1.70 & 2.71 & \textbf{1.38} & 3.03 & 3.08 & 2.79 & 2.05 & 3.12 & 2.48 \\
+Q32-Both    & 1.72 & 2.73 & 1.31 & 3.06 & 3.13 & 2.83 & 2.09 & 3.19 & 2.51 \\
+Q32-Target  & \textbf{1.79} & \textbf{2.80} & 1.29 & \textbf{3.08} & \textbf{3.14} & \textbf{2.85} & \textbf{2.11} & \textbf{3.20} & \textbf{2.53} \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{Q303 Family}} \\
+Q303-None   & 1.67 & 2.67 & 1.28 & 2.80 & 2.91 & 2.65 & 1.94 & 2.97 & 2.36 \\
+Q303-Infer  & 1.72 & 2.72 & \textbf{1.46} & 2.87 & 2.97 & 2.71 & 2.00 & 3.03 & 2.44 \\
+Q303-Both   & 1.77 & 2.78 & 1.39 & \textbf{2.92} & \textbf{3.04} & 2.77 & 2.05 & \textbf{3.08} & \textbf{2.48} \\
+Q303-Target & \textbf{1.81} & \textbf{2.82} & 1.34 & 2.90 & 3.01 & \textbf{2.78} & \textbf{2.06} & 3.07 & 2.47 \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{Q4-I Family}} \\
+Q4-I-None    & 1.71 & 2.70 & 1.39 & 2.64 & 2.82 & 2.60 & 1.86 & 2.88 & 2.33 \\
+Q4-I-Infer   & 1.76 & 2.75 & \textbf{1.56} & 2.71 & 2.88 & 2.67 & 1.91 & 2.93 & 2.40 \\
+Q4-I-Both    & 1.78 & 2.77 & 1.48 & \textbf{2.73} & \textbf{2.90} & 2.68 & 1.93 & \textbf{2.96} & 2.40 \\
+Q4-I-Target  & \textbf{1.82} & \textbf{2.81} & 1.44 & 2.72 & 2.89 & \textbf{2.69} & \textbf{1.94} & 2.95 & \textbf{2.41} \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{Q4 Family}} \\
+Q4-None    & 1.60 & 2.56 & 1.18 & 2.60 & 2.74 & 2.52 & 1.79 & 2.77 & 2.22 \\
+Q4-Infer   & 1.64 & 2.60 & \textbf{1.34} & 2.66 & 2.80 & 2.57 & 1.84 & 2.82 & 2.28 \\
+Q4-Both    & 1.68 & 2.66 & 1.26 & 2.71 & 2.85 & \textbf{2.62} & \textbf{1.89} & \textbf{2.88} & \textbf{2.32} \\
+Q4-Target  & \textbf{1.70} & \textbf{2.68} & 1.23 & \textbf{2.72} & \textbf{2.86} & 2.61 & 1.88 & 2.87 & 2.31 \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{L3.1-70B-I Family}} \\
+L3.1-70B-I-None   & 1.68 & 2.69 & 1.30 & 2.88 & 2.99 & 2.71 & 1.98 & 3.01 & 2.41 \\
+L3.1-70B-I-Infer  & 1.73 & 2.74 & \textbf{1.47} & 2.95 & 3.05 & 2.77 & 2.03 & 3.08 & 2.48 \\
+L3.1-70B-I-Both   & 1.78 & 2.79 & 1.40 & \textbf{3.00} & \textbf{3.10} & 2.82 & 2.08 & \textbf{3.14} & \textbf{2.51} \\
+L3.1-70B-I-Target & \textbf{1.82} & \textbf{2.84} & 1.36 & 2.98 & 3.08 & \textbf{2.83} & \textbf{2.09} & 3.13 & 2.50 \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{L3.2-3B-I Family}} \\
+L3.2-3B-I-None   & 1.61 & 2.57 & 1.21 & 2.63 & 2.77 & 2.54 & 1.81 & 2.80 & 2.24 \\
+L3.2-3B-I-Infer  & 1.66 & 2.62 & \textbf{1.37} & 2.69 & 2.83 & 2.59 & 1.86 & 2.85 & 2.31 \\
+L3.2-3B-I-Both   & 1.69 & 2.67 & 1.29 & 2.74 & 2.88 & \textbf{2.64} & \textbf{1.91} & \textbf{2.91} & \textbf{2.34} \\
+L3.2-3B-I-Target & \textbf{1.72} & \textbf{2.70} & 1.26 & \textbf{2.75} & \textbf{2.89} & 2.63 & 1.90 & 2.90 & 2.34 \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{G3-27B-I Family}} \\
+G3-27B-I-None   & 1.67 & 2.68 & 1.27 & 2.90 & 3.00 & 2.72 & 1.99 & 3.03 & 2.41 \\
+G3-27B-I-Infer  & 1.72 & 2.73 & \textbf{1.45} & 2.97 & 3.06 & 2.78 & 2.04 & 3.09 & 2.48 \\
+G3-27B-I-Both   & 1.76 & 2.77 & 1.38 & \textbf{3.01} & \textbf{3.11} & 2.82 & 2.08 & \textbf{3.15} & \textbf{2.51} \\
+G3-27B-I-Target & \textbf{1.81} & \textbf{2.83} & 1.34 & 2.99 & 3.09 & \textbf{2.83} & \textbf{2.09} & 3.14 & 2.50 \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{G3-4B-I Family}} \\
+G3-4B-I-None   & 1.62 & 2.58 & 1.23 & 2.65 & 2.79 & 2.56 & 1.82 & 2.82 & 2.26 \\
+G3-4B-I-Infer  & 1.67 & 2.64 & \textbf{1.40} & 2.71 & 2.85 & 2.61 & 1.87 & 2.87 & 2.33 \\
+G3-4B-I-Both   & 1.70 & 2.69 & 1.31 & 2.76 & 2.90 & \textbf{2.66} & \textbf{1.92} & \textbf{2.93} & \textbf{2.36} \\
+G3-4B-I-Target & \textbf{1.74} & \textbf{2.72} & 1.28 & \textbf{2.77} & \textbf{2.91} & 2.65 & 1.91 & 2.92 & 2.36 \\
+\bottomrule
+\end{tabular}
+\caption{Rubric evaluation scores with overall mean. Bold indicates column-wise maxima within each family.}
+\label{tab:rubric_scores_models_extended}
+\end{table*}
+Table \ref{tab:rubric_scores_models_extended} shows the results of LLM-as-Judge by rubric metric across different model families. The LLM-as-Judge Prompt template is as follows:
+
+\begin{quote}
+\footnotesize
+You must evaluate the proposal rigorously, fairly, and transparently, using the detailed rubric below. Your evaluation should reflect expert-level scientific judgment and careful sensemaking, not superficial pattern matching. :contentReference[oaicite:0]{index=0}
+
+\textbf{INPUTS.}
+(1) \emph{Reference Papers (already published):} Each paper is identified by a normalized ID such as [[R1]], [[R2]], [[R3]], etc. You may be given titles, abstracts, or excerpts. 
+(2) \emph{Proposal to Evaluate:} A Markdown document describing a novel scientific idea and proposed approach. The proposal is REQUIRED to use structured Markdown sections, normalized in-text citations (e.g., [[R1]]), and include a References section mapping citation IDs to full bibliographic entries.
+
+\textbf{YOUR RESPONSIBILITIES.}
+(A) Read and internalize the full rubric before reviewing any reference papers or the proposal. 
+(B) Review the provided reference papers and briefly think about their key claims or contributions using only the information explicitly provided. 
+(C) Review the generated research proposal carefully, evaluating it only relative to the provided reference papers and the rubric criteria. 
+(D) Evaluate the proposal one rubric item at a time, in rubric order (Item 1–Item 8), following these rules: focus on exactly one rubric item per turn; think carefully and rigorously before assigning a score; assign a score from 1 to 5 based strictly on the rubric definitions; output the numeric score surrounded by \texttt{<score>} and \texttt{</score>} tags (e.g., \texttt{<score>4</score>}); the score must appear clearly and unambiguously in each turn. 
+(E) Judge novelty only relative to the provided reference papers and what is explicitly stated in the proposal; if broader novelty is unclear or cannot be determined, state this explicitly. 
+(F) Verify citation integrity: every in-text citation must appear in the References section, and references must not be fabricated, duplicated, or internally inconsistent. 
+(G) Base all judgments strictly on evidence from the proposal text; quote or reference specific sections when helpful; do not infer unstated intentions or assume missing details.
+
+\textbf{PROPOSAL STRUCTURE (FLEXIBLE GUIDELINE).}
+The proposal is expected to be written in structured Markdown and to cover all major intellectual components needed for evaluation. However, the exact sectioning and ordering may vary depending on the nature of the work (e.g., theoretical, empirical, systems, interdisciplinary). Reviewers should evaluate content coverage, not rigid adherence to headings.
+
+A typical proposal may include: Title; one-sentence pitch; background and gap (with citations [[R\#]]); core hypothesis or key insight; proposed approach or methodology; evaluation plan (metrics, baselines, datasets, controls); expected outcomes and contributions; risks, limitations, and alternative hypotheses; ethics and responsible research (if applicable); and references (normalized).
+
+Variations are acceptable if all necessary elements for rigorous evaluation are present, the structure is coherent and navigable, citations are normalized and correctly mapped, and the scientific argument can be clearly followed. If critical components are missing or unclear, this should negatively affect relevant rubric scores (especially Clarity, Methodological Rigor, and Sensemaking).
+
+\textbf{RUBRIC (Score each criterion from 1–5).}
+Shared scale: 5 = Excellent (clear, rigorous, compelling; minimal gaps); 4 = Strong (solid and persuasive with minor gaps); 3 = Adequate (reasonable but underspecified or uneven); 2 = Weak (substantial flaws or missing elements); 1 = Poor (incorrect, incoherent, or violates requirements).
+
+\textbf{1) Novelty \& Differentiation.}
+Evaluate whether the proposal introduces a genuinely new idea relative to [[R\#]]. Consider whether it explicitly compares against prior work, whether novelty is conceptual, methodological, or contextual, whether it is non-obvious, and whether it clearly articulates what is new.
+
+\textbf{2) Significance \& Potential Contribution.}
+Assess importance and potential impact if successful. Consider whether a clear gap is identified, whether success would advance the field, whether contributions are well-scoped, and whether beneficiaries are identified.
+
+\textbf{3) Grounding in Prior Work \& Citation Integrity.}
+Evaluate engagement with prior literature and correctness of citations. Check that references are accurate, properly formatted, and complete.
+
+\textbf{4) Conceptual Soundness \& Plausibility.}
+Assess internal coherence and plausibility of the core idea. Consider assumptions, logical consistency, distinction between speculation and fact, and acknowledgment of limits.
+
+\textbf{5) Methodological Rigor \& Falsifiability.}
+Evaluate whether the proposal can be rigorously tested. Consider clarity of hypotheses, experimental design, metrics, baselines, and whether claims are falsifiable.
+
+\textbf{6) Feasibility \& Scope Management.}
+Assess whether the work is realistically executable. Consider resources, scope, risks, and planning.
+
+\textbf{7) Sensemaking \& Iterative Knowledge Development.}
+Evaluate whether the proposal includes an iterative learning strategy, considers alternative hypotheses, and plans for handling contradictory evidence.
+
+\textbf{8) Clarity, Structure, and Reproducibility.}
+Assess clarity, organization, and reproducibility. Consider whether the proposal is well-structured, precise, and sufficiently detailed.
+
+\textbf{INPUT PROMPT WITH REFERENCE PAPERS.} \texttt{\{\{input\_prompt\}\}}
+
+\textbf{GENERATED PROPOSAL.} \texttt{\{\{proposal\}\}}
+
+\textbf{START OF EVALUATION.}
+\end{quote}
+% Figure~\ref{fig:manual_annotation_overview} provides a schematic overview of the annotation workflow, including sampling, independent scoring, and agreement computation.
+
+% \begin{figure}[t]
+% \centering
+% \vspace{2.2cm} % Placeholder height for future figure
+% \caption{
+% Manual annotation protocol. We randomly sample 100 generations across conditions,
+% have three annotators independently score each output using the shared rubric,
+% compute inter-annotator agreement (Krippendorff's $\alpha$ and pairwise Cohen's $\kappa$),
+% and aggregate scores by averaging across annotators before computing condition-level summaries.
+% }
+% \label{fig:manual_annotation_overview}
+% \end{figure}
+
+% \paragraph{Circularity and Multiple Judges}
+
+

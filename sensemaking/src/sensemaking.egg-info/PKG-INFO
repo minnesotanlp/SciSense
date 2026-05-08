@@ -1,0 +1,156 @@
+Metadata-Version: 2.4
+Name: sensemaking
+Version: 0.1.0
+Summary: Add your description here
+Requires-Python: >=3.13
+Description-Content-Type: text/markdown
+Requires-Dist: networkx>=3.2
+Requires-Dist: python-louvain>=0.16
+Requires-Dist: plotly>=5.20
+Requires-Dist: pyyaml>=6.0
+Requires-Dist: python-dotenv>=1.0
+Requires-Dist: openai>=1.30
+Requires-Dist: kaleido==0.2.1
+Requires-Dist: scipy>=1.16.2
+
+# Sensemaking Approach
+Learning a new academic field systematically to reach expertise requires a multi-layered approach. Having citation data is actually a powerful starting point - here's how to leverage it effectively:
+
+## Citation-Based Learning Strategy
+
+**Start with citation network analysis** rather than just a mindmap. Create a directed graph where papers are nodes and citations are edges. This reveals:
+- Foundational papers (highly cited, older works)
+- Key review articles (high centrality, connecting different clusters)
+- Research fronts (recent papers with growing citations)
+- Intellectual lineages (citation chains showing how ideas evolved)
+
+Tools like VOSviewer, CiteSpace, or even Gephi can help visualize these networks. Look for papers with high "betweenness centrality" - they often represent crucial conceptual bridges in the field.
+
+## Building Deep Understanding
+
+**Read strategically in this order:**
+1. **Recent comprehensive reviews** - These provide the landscape and current debates
+2. **Seminal papers** - The highly-cited foundations, even if dated
+3. **Methodological papers** - Understanding the tools shapes how you think about problems
+4. **Recent high-impact work** - Current frontiers and open questions
+5. **Papers that cite contrasting viewpoints** - Understanding disagreements reveals deeper issues
+
+**Active reading techniques:**
+- Maintain a "living document" synthesizing key concepts, methods, and open questions
+- For each paper, write one paragraph explaining it to someone outside the field
+- Create concept maps showing relationships between ideas (yes, mindmaps help here, but as synthesis tools, not primary learning tools)
+- Build a personal "glossary" of technical terms with your own examples
+
+## Developing Novel Insights
+
+**To move beyond consumption to generation:**
+
+**Look for patterns across papers:**
+- Methods from one subfield that haven't been applied to another
+- Assumptions that are universally made but poorly justified
+- Gaps between theoretical predictions and empirical findings
+- Problems everyone acknowledges but considers too hard
+
+**Engage actively with the material:**
+- Replicate key findings if possible
+- Extend simple models before reading how others extended them
+- Generate predictions before reading experimental results
+- Write "pre-reviews" predicting what problems you'd expect in a study
+
+**Connect with the community:**
+- Join reading groups or start one
+- Attend seminars and ask questions that connect disparate papers
+- Reach out to authors with thoughtful questions
+- Present your synthesis to others - teaching crystallizes understanding
+
+## Advanced Strategies
+
+**Create multiple representations:**
+- Historical timeline of major discoveries
+- Taxonomy of methods and their applications
+- Map of research groups and their focus areas
+- Table of contradictory findings that remain unresolved
+
+**Practice "paper archaeology"** - trace ideas backward through citations to understand not just what is known, but why certain questions were asked and others weren't.
+
+**Identify "negative space"** - what questions aren't being asked? What methods aren't being used? Often breakthroughs come from noticing these gaps.
+
+The mindmap you mentioned is useful, but think of it as one view among many. The most effective approach is building what researchers call a "mental model" of the field - an interconnected understanding where you can predict what kinds of results would be surprising versus expected, and why certain approaches succeed or fail.
+
+The path from novice to expert typically takes 2-3 years of intensive study, but you can accelerate this by being systematic about synthesis and actively generating your own hypotheses throughout the learning process rather than waiting until you feel "ready."
+
+# Sensemaking Pipeline
+
+This package builds citation networks from `data/ai_papers_for_reasoning.json`, analyzes the structure, prompts an LLM for synthesis, and exports artifacts (JSON, GraphML, Plotly visuals, and Obsidian-ready notes).
+
+## Quickstart
+
+```bash
+cd sensemaking
+python -m venv .venv
+source .venv/bin/activate
+uv pip sync pylock.toml
+pip install -e .
+python main.py --paper 368182
+```
+
+The pipeline loads configuration from `config.yaml` (override with `--config path/to/config.yaml`). API keys are read via `.env` using `python-dotenv`.
+
+Dependency locks live in `pylock.toml`; use `uv pip sync pylock.toml` to install the exact versions.
+
+## Outputs
+
+Artifacts land in `outputs/`:
+- `networks/` – serialized network JSON and GraphML
+- `visualizations/` – Plotly HTML and (if `kaleido` available) PNG
+- `obsidian/` – per-paper markdown with cross-links for Obsidian
+- `insights/` – JSON bundle with LLM prompts/responses and manifest snapshot
+
+A `run_manifest.json` captures the configuration, start paper, and artifact paths for traceability.
+
+## Configuration Highlights
+
+- Traversal depth/fan-out: `network.max_depth`, `network.max_papers_per_level`
+- Analysis knobs: `analysis.centrality_algorithms`, `analysis.community_algorithm`
+- Prompt orchestration: `prompts.model`, `prompts.temperature`, `prompts.max_tokens`, `prompts.enabled`
+- Visualization options: `visualization.export_png`, `visualization.export_html`
+
+LLM prompting is disabled by default; set `prompts.enabled: true` in `config.yaml` once your OpenAI credentials are available.
+
+Use `--citation-direction backward` to traverse only citing papers, or `forward` for references; default is `both`. Combine with `--hops N` to limit traversal depth (e.g., `--hops 1` explores direct neighbors only).
+
+## Prompt Templates
+
+Editable YAML templates live in `prompts/`. Adjust tone or instructions to fit your research workflow.
+
+## Notes
+
+- Inline citations in the corpus (e.g., `[{41312633}]`) are parsed to recover backward references.
+- PNG export uses Plotly + Kaleido; if unavailable only HTML renders.
+- Obsidian notes include role, community, and cross-links for navigation.
+
+## Pipeline Walkthrough
+
+- Configuration + Environment (sensemaking/src/sensemaking/pipeline.py:22): Load config.yaml, resolve dataset/prompts/outputs, ensure output dirs exist, and log the dataset path.
+- Corpus Ingestion (pipeline.py:27, data_loader.py:18): Parse the JSON corpus into Paper objects, extract structured cites plus inline [{id}] references, and back-fill reverse links so each paper tracks both incoming and outgoing citations.
+- Network Assembly (pipeline.py:35, network_builder.py:22): Run a bounded BFS from the chosen start paper using depth/width caps; keep only edges whose endpoints exist locally so the subgraph remains consistent; convert to a NetworkX DiGraph tagged with titles, years, and citation counts.
+- Analytics (pipeline.py:41, network_analysis.py:21): Compute betweenness centrality and PageRank (fallback to a dense NumPy implementation if SciPy is absent), run Louvain-style community detection, and heuristically label papers as foundational/bridge/frontier/method/supporting.
+- Visualization (pipeline.py:49, visualization.py:15): Generate a spring-layout Plotly figure colored by community, export HTML and (if Kaleido is installed) PNG assets.
+- Insight Generation (pipeline.py:54, prompt_engine.py:14): Load prompt templates, initialize the OpenAI client from .env, then for each paper issue three LLM calls (summary, contributions, gaps) while logging per-paper progress; group papers by community, call into the LLM for cluster writeups and gap analyses, and finish with a network-level “novel connections” prompt.
+- Export (pipeline.py:72, exporter.py:22): Serialize the graph to JSON and GraphML (scrubbing None attributes), emit per-paper Obsidian markdown pages, dump all LLM prompts/responses into outputs/insights/insights.json, and capture a run_manifest.json summarizing artifacts plus configuration.
+
+## LLM Call Complexity
+
+- Per-paper work issues 3 prompts; with N papers this is 3N calls → time complexity O(N).
+- Community analysis adds 2 calls per community plus 1 network-level prompt; with C communities this is 2C + 1 → O(C).
+- Overall LLM invocation count is 3N + 2C + 1; asymptotically O(N + C), dominated by the paper loop since C ≪ N.
+- Each paper triggers 3 OpenAI calls (summary, contributions, gaps). With 167 papers that’s 501 requests before cluster/global prompts even start.
+- Every prompt includes the paper’s abstract and citation context, so they’re long; GPT‑5‑mini typically takes 8–12 s to respond to that amount of text. Multiply that by 500 calls and you’re easily over an hour.
+
+## Research Gaps & Novel Insights
+
+- Per-paper gaps (prompt_engine.py:63): The paper_gaps template tailors questions to the paper’s inferred role (foundational, bridge, etc.). The engine injects title/abstract/context and captures the model’s response, which is later embedded in the Obsidian note (exporter.py:70).
+- Cluster-level gaps (prompt_engine.py:86): After grouping by community, identify_research_gaps feeds each cluster’s paper titles into the network_insights.gap_analysis template, prompting for cross-application opportunities, contradictions, and missing assets.
+- Novel insights (prompt_engine.py:94): The network summary collates role-to-paper mappings and yearly activity (_clusters_by_role, _temporal_profile) and calls the cross_pollination.novel_connections template, asking the LLM to propose cross-cluster linkages, assumption challenges, and underexplored method transfers.
+
+These prompt-driven steps sit atop the structural analytics: community assignments and roles inform which template variants fire, while citation metadata provides the contextual grounding that the LLM riffs on for gaps and innovation suggestions.

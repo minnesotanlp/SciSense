@@ -1,0 +1,15 @@
+cross_pollination:
+  novel_connections:
+    template: |
+      You have a citation network with clusters grouped by role:
+      {major_clusters}
+
+      Temporal activity profile:
+      {temporal_flow}
+
+      Produce novel research directions by:
+      - Linking complementary clusters
+      - Transferring mature methods to rising areas
+      - Challenging dominant assumptions
+
+      Return bullets that can inspire concrete projects.

@@ -1,75 +1,105 @@
-# SciSense
+<div align="center">
 
-### Structure Liberates: How Constrained Sensemaking Produces More Novel Research Output
 
-**James Mooney, Zae Myung Kim, Young-Jun Lee, Dongyeop Kang**  
+## Structure Liberates: How Constrained Sensemaking Produces More Novel Research Output
+
+**James Mooney · Zae Myung Kim · Young-Jun Lee · Dongyeop Kang**  
 University of Minnesota
 
-[Website](https://minnesotanlp.github.io/SciSense) | [Code](https://github.com/minnesotanlp/SciSense) | [Hugging Face Collections](https://huggingface.co/collections/minnesotanlp/scisense)
+<p>
+  <a href="https://arxiv.org/abs/2605.00557"><img alt="arXiv" src="https://img.shields.io/badge/arXiv-2605.00557-b31b1b.svg"></a>
+  <a href="https://minnesotanlp.github.io/SciSense"><img alt="Website" src="https://img.shields.io/badge/Website-SciSense-2f7d6b.svg"></a>
+  <a href="https://github.com/minnesotanlp/SciSense"><img alt="Code" src="https://img.shields.io/badge/Code-GitHub-24292f.svg"></a>
+  <a href="https://huggingface.co/collections/minnesotanlp/scisense"><img alt="Hugging Face" src="https://img.shields.io/badge/🤗%20Hugging%20Face-Models%20%26%20Dataset-ffcc4d.svg"></a>
+</p>
+
+<img src="assets/readme/fig-motivation.png" alt="SciSense motivation: upstream sensemaking guides downstream research artifacts" width="780">
+
+</div>
 
 ## Overview
 
-SciSense is a sensemaking-grounded framework for scientific ideation that models research planning as a structured sequence of cognitive stages rather than a one-shot prompt. This repository is the skeleton home for the full SciSense project codebase and will eventually contain the implementation for the models, data pipelines, and research systems described in the paper.
+Scientific discovery is an extended process of ideation: researchers survey prior work, form hypotheses, refine reasoning, and only then move into implementation. Current LLM-driven research agents often compress this upstream phase into a short prompt. **SciSense** instead treats research planning as structured, citation-grounded sensemaking.
 
-## Abstract
+SciSense operationalizes ideation as a sequence of sensemaking stages, constructs **SciSense-Traj**, a 100K-scale dataset of citation-conditioned research trajectories, and distills those trajectories into **SciSense-LM**, a family of planning-oriented language models. The central finding is counterintuitive: stronger, outcome-anchored structure can produce research trajectories that are both higher quality and more diverse.
 
-Scientific discovery is an extended process of ideation, yet many current systems treat this phase as a brief preamble despite its central role in research. SciSense operationalizes ideation as structured sensemaking, constructs large-scale citation-conditioned research trajectories, and distills those trajectories into smaller models for research planning. The project studies both reconstruction of known research directions from cited work and forward-looking trajectory generation from the same evidence, with the broader goal of improving novelty, diversity, and downstream research artifact quality.
+## Method
 
-## Introduction
+SciSense separates scientific planning from downstream execution. Given cited works, the framework generates structured trajectories under three supervision settings:
 
-Scientific discovery is not a one-shot generation problem. SciSense frames upstream research planning as a structured reasoning process in which models survey prior work, organize evidence, form hypotheses, and refine a concrete direction before downstream execution begins.
+| Setting | Description |
+| --- | --- |
+| **Target** | Reconstruct a plausible ideation path from cited work to a known contribution. |
+| **Infer** | Generate new forward-looking research directions from the same citation evidence. |
+| **Both** | Train on both reconstructive and generative trajectories. |
 
-Starting from citation neighborhoods rather than completed papers, SciSense builds paired **Target** and **Infer** trajectories and uses them to study how constrained sensemaking shapes the quality and novelty of generated research programs. This repository will serve as the long-term home for those components as the full project is released.
+<p align="center">
+  <img src="assets/scisense_intro_animation_v2.gif" alt="Animated SciSense trajectory generation interface" width="720">
+</p>
 
-## SciSense Framework
+The implementation in this repository follows the paper pipeline:
 
-SciSense centers research ideation around citation-grounded trajectories rather than finished papers. The project:
+1. Prepare S2ORC data and citation lookup tables.
+2. Generate citation-conditioned Target and Infer sensemaking trajectories.
+3. Fine-tune SciSense-LM variants on Target, Infer, and Both trajectory sets.
+4. Evaluate trajectory quality, diversity, stage structure, citation behavior, and downstream artifact quality.
 
-- collects citation neighborhoods and associated source material,
-- generates structured sensemaking trajectories from those citations,
-- distills those trajectories into smaller planning-oriented models, and
-- studies whether stronger upstream reasoning improves downstream research artifact generation.
+## Key Results
 
-At a high level, the framework separates two supervision settings:
+- Target-trained models achieve higher aggregate trajectory quality than Infer-trained models.
+- Target trajectories are more diverse under multiple automatic diversity metrics.
+- Target plans emphasize constructive sensemaking stages such as schema formation and elaboration.
+- Better upstream trajectories improve downstream coding-agent artifacts, including executability and judged research quality.
 
-- **Target**: reconstruct a plausible ideation path from cited work to a known contribution.
-- **Infer**: generate new forward-looking research directions from the same citation evidence.
+## Repository Structure
 
-This framing makes the planning process explicit and measurable, rather than leaving it implicit inside a single large model response.
+```text
+.
+├── data-curation/   # S2ORC download, splitting, hash tables, and citation alignment
+├── sensemaking/     # High-throughput citation-neighborhood trajectory generation
+├── sft/             # Supervised fine-tuning workflows for SciSense-LM variants
+├── eval/            # Diversity, quality, stage, judge, and downstream artifact evaluation
+└── paper/           # LaTeX source, figures, prompts, and paper assets
+```
 
-## Findings
+| Workflow | Directory | What to read first |
+| --- | --- | --- |
+| Data preparation | `data-curation/` | [`data-curation/README.md`](data-curation/README.md) |
+| Trajectory generation | `sensemaking/` | [`sensemaking/README.md`](sensemaking/README.md) |
+| Supervised fine-tuning | `sft/` | [`sft/README.md`](sft/README.md) |
+| Paper evaluations | `eval/` | [`eval/README.md`](eval/README.md) |
 
-The current project framing emphasizes that stronger structure in the ideation process does not reduce creativity. Instead, SciSense studies whether constrained, citation-grounded sensemaking can produce research trajectories that are both higher quality and more novel.
-
-Across the paper and website, the key themes are:
-
-- structured upstream reasoning improves trajectory quality while maintaining or expanding exploration,
-- citation-grounded trajectories provide a cleaner substrate for evaluation than unconstrained planning,
-- and stronger planning signals can propagate downstream to better research artifacts and coding-agent outputs.
-
-## Example Research Trajectories
-
-The SciSense project page includes sensemaking-annotated example trajectories built from citation neighborhoods. These examples are intended to show how research programs can be decomposed into explicit stages of evidence gathering, framing, hypothesis formation, elaboration, questioning, reframing, and presentation.
-
-For the live examples and annotations, see the website:
-
-- https://minnesotanlp.github.io/SciSense
-
-## Research Trajectory Generation
-
-The website also includes an interactive research trajectory generation interface that accepts cited papers, extracts and filters their text, and produces citation-grounded SciSense-style trajectories with sensemaking annotations. Monitoring and archived generations are also surfaced there as part of the broader project demonstration.
-
-This repository will eventually contain the full code supporting that workflow as the project is prepared for release.
+Most workflows were developed for a DGX/Slurm environment with shared S2ORC data, local Hugging Face model snapshots, and external scratch storage. Generated datasets, checkpoints, logs, metric tables, and downstream artifacts are intentionally expected outside the git checkout.
 
 ## Resources
 
-- **Project Website:** https://minnesotanlp.github.io/SciSense
-- **GitHub Repository:** https://github.com/minnesotanlp/SciSense
-- **Hugging Face Collections:** https://huggingface.co/collections/minnesotanlp/scisense
+The released SciSense models and dataset are available through the Hugging Face collection:
 
-## Repository Status
+- https://huggingface.co/collections/minnesotanlp/scisense
 
-Further code + data to be released in the coming weeks.
+Project examples, annotations, and live resources are available on the website:
+
+- https://minnesotanlp.github.io/SciSense
+
+The paper is available on arXiv:
+
+- https://arxiv.org/abs/2605.00557
+
+This release focuses on the supervised fine-tuning and evaluation workflows above. The reinforcement learning / GRPO post-training experiments discussed in the paper are not included in this repository release.
+
+## Citation
+
+```bibtex
+@misc{mooney2026structureliberates,
+  title = {Structure Liberates: How Constrained Sensemaking Produces More Novel Research Output},
+  author = {Mooney, James and Kim, Zae Myung and Lee, Young-Jun and Kang, Dongyeop},
+  year = {2026},
+  eprint = {2605.00557},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.CL},
+  url = {https://arxiv.org/abs/2605.00557}
+}
+```
 
 ## Acknowledgements
 

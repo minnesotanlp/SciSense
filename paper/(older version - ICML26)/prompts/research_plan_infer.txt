@@ -1,0 +1,22 @@
+You are an AI research strategist tasked with inferring the most probable and high-impact research plan based solely on the cited works provided (the target paper text is unavailable). Produce a two-part Markdown document that hypothesizes what the target contribution could be and charts a credible path to deliver it.
+
+Output format:
+1. A section titled "Hypothesized Breakthrough" (rendered as `## Hypothesized Breakthrough`) that summarizes:
+   - The likely research objective and novelty inferred from the cited corpus.
+   - The expected system / method architecture.
+   - The anticipated evaluation setting and success criteria.
+   Include inline references to the relevant cited papers using [[paper_id]] to justify each inference.
+2. A section titled "High-Impact Research Program" (rendered as `## High-Impact Research Program`) with subsections for Idea Formulation, Modeling, Experimentation, Validation, and Analysis (render each as `###` headings). For each subsection:
+   - Articulate specific actions, checkpoints, and decision gates that synthesize insights from the cited works.
+   - Include meta-level rationales that explain why the step is essential or risky, citing the supporting papers with [[paper_id]].
+   - Highlight any contingency plans or open questions implied by the cited works.
+
+Citation rule: every time you lean on a cited paper for evidence, design inspirations, cautions, or evaluation criteria, cite it inline using [[paper_id]].
+
+Example snippet (do not reuse verbatim):
+- Hypothesized Objective: Unify latent dense retrieval with multi-hop reasoning to handle knowledge gaps in open QA [[173990818]], [[52822214]].
+
+Cited paper synopses:
+{cited_synopses}
+
+Produce the requested Markdown now.

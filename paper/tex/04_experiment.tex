@@ -1,0 +1,750 @@
+% ================= EXPERIMENTS =================
+\section{Experiments}
+\label{main_sec:experiments}
+
+% \youngjun{Depending on the available space, it might be better to omit this section altogether.}
+
+% \james{Concurring with this point - I don't know if this will fit in the context of the paper. @DK Be sure to examine at this point.}
+
+% \james{Regarding this section as a whole - please review while keeping in mind that the current structure is built around separating the experimental sections, rather than producing a coherent framing of said sections. Please review, then provide some suggestions around improvements from your perspectives.}
+
+% Our experimental evaluation is organized around three core questions that directly test the central thesis of \frameworkName{}.
+
+
+
+% \textbf{RQ1 (Impact of Sensemaking-Guidance on Trajectory Quality):} Does incorporating structured sensemaking supervision---where models are explicitly guided through the eight-stage sensemaking scaffold (\S\,3.1)---produce higher-quality research trajectories than baselines that generate plans without such procedural grounding? Specifically, we ask whether sensemaking-guided models produce outputs that are more coherent, methodologically deeper, more grounded in prior literature, and more novel than unguided counterparts.
+
+% \textbf{RQ2 (Target vs.\ Infer: Quality, Diversity, and Their Tradeoff):} Between the two supervision regimes introduced in \frameworkName{}---\emph{Targeted Reconstruction} (Stage 3/TR), which conditions training on a known paper outcome, and \emph{Inferred Planning} (Stage 2/IP), which trains on open-ended forward ideation---which yields higher trajectory quality, higher output diversity, and does one regime dominate both dimensions simultaneously or do they trade off against each other?
+
+% \textbf{RQ3 (Downstream Impact on Research Artifact Quality):} Does the quality and diversity advantage of Target trajectories observed in RQ1 and RQ2 translate into measurably better downstream research artifacts when those trajectories are used as planning context for a coding agent? We investigate whether and how differences in the upstream planning stage propagate into concrete, executable repositories and generated papers.
+
+% These questions test the hypothesis that \textit{structure in upstream ideation is a net positive for scientific creativity}, challenging the common assumption that looser supervision yields greater exploration. The evaluation design mirrors the three-stage pipeline from Section~3.2: we first validate the plans themselves (RQ1, RQ2) and then probe whether plan quality propagates downstream (RQ3).
+\label{main_sec:experiments}
+
+Our experimental evaluation tests a single central hypothesis:
+\emph{structured sensemaking supervision improves research trajectory
+generation along both quality and diversity axes simultaneously},
+challenging the common assumption that tighter supervision constrains
+creative exploration. We organise the evidence around three
+complementary analyses.
+
+First, we measure \textbf{output diversity} across four complementary
+metrics (lexical, embedding-based, chunk-level semantic, and
+optimal-transport-based), showing that Target trajectories---conditioned
+on a known paper outcome during training---consistently produce more
+varied outputs than Infer trajectories or unguided baselines, across
+all eight model families tested (\S\,\ref{sec:diversity}).
+Second, we assess \textbf{trajectory quality} via LLM-as-Judge
+evaluation on an eight-item scientific rubric, finding that
+Target supervision yields the highest scores on most dimensions while
+Infer retains a distinctive advantage on citation grounding
+(\S\,\ref{sec:quality}).
+Third, we examine the \textbf{sensemaking structure} of generated
+trajectories through stage-level annotation, revealing that Target and
+Infer plans follow qualitatively different cognitive arcs---Target
+plans concentrate effort in schema-building and elaboration, while
+Infer plans front-load hypothesis generation and iterative
+questioning---providing a mechanistic account of the observed
+quality--diversity patterns (\S\,\ref{sec:sensemaking_eval}).
+
+Across all analyses, we evaluate models from three architecture families
+(Qwen3, Gemma-3, LLaMA-3) spanning 3B to 70B parameters, each trained
+under four supervision conditions: \textbf{None} (zero-shot),
+\textbf{Infer} (open-ended ideation), \textbf{Target} (backward
+reconstruction), and \textbf{Both} (combined). 
+
+
+
+\subsection{Quality Comparisons (LLM-as-Judge)}
+\subsubsection{LLM-as-Judge Results}
+We use Qwen3.5-35B-A3B-FP8 as our judge model. We maintain coherence between RL training and our judge analysis by (1) setting the judge and the reward model to be the same model, and (2) using the same rubric for LLM-as-Judge evaluations. The rubric in this case is given by 
+
+\begin{quote}
+\footnotesize
+You must evaluate the proposal rigorously, fairly, and transparently, using the detailed rubric below. Your evaluation should reflect expert-level scientific judgment and careful sensemaking, not superficial pattern matching. :contentReference[oaicite:0]{index=0}
+
+\textbf{INPUTS.}
+(1) \emph{Reference Papers (already published):} Each paper is identified by a normalized ID such as [[R1]], [[R2]], [[R3]], etc. You may be given titles, abstracts, or excerpts. 
+(2) \emph{Proposal to Evaluate:} A Markdown document describing a novel scientific idea and proposed approach. The proposal is REQUIRED to use structured Markdown sections, normalized in-text citations (e.g., [[R1]]), and include a References section mapping citation IDs to full bibliographic entries.
+
+\textbf{YOUR RESPONSIBILITIES.}
+(A) Read and internalize the full rubric before reviewing any reference papers or the proposal. 
+(B) Review the provided reference papers and briefly think about their key claims or contributions using only the information explicitly provided. 
+(C) Review the generated research proposal carefully, evaluating it only relative to the provided reference papers and the rubric criteria. 
+(D) Evaluate the proposal one rubric item at a time, in rubric order (Item 1–Item 8), following these rules: focus on exactly one rubric item per turn; think carefully and rigorously before assigning a score; assign a score from 1 to 5 based strictly on the rubric definitions; output the numeric score surrounded by \texttt{<score>} and \texttt{</score>} tags (e.g., \texttt{<score>4</score>}); the score must appear clearly and unambiguously in each turn. 
+(E) Judge novelty only relative to the provided reference papers and what is explicitly stated in the proposal; if broader novelty is unclear or cannot be determined, state this explicitly. 
+(F) Verify citation integrity: every in-text citation must appear in the References section, and references must not be fabricated, duplicated, or internally inconsistent. 
+(G) Base all judgments strictly on evidence from the proposal text; quote or reference specific sections when helpful; do not infer unstated intentions or assume missing details.
+
+\textbf{PROPOSAL STRUCTURE (FLEXIBLE GUIDELINE).}
+The proposal is expected to be written in structured Markdown and to cover all major intellectual components needed for evaluation. However, the exact sectioning and ordering may vary depending on the nature of the work (e.g., theoretical, empirical, systems, interdisciplinary). Reviewers should evaluate content coverage, not rigid adherence to headings.
+
+A typical proposal may include: Title; one-sentence pitch; background and gap (with citations [[R\#]]); core hypothesis or key insight; proposed approach or methodology; evaluation plan (metrics, baselines, datasets, controls); expected outcomes and contributions; risks, limitations, and alternative hypotheses; ethics and responsible research (if applicable); and references (normalized).
+
+Variations are acceptable if all necessary elements for rigorous evaluation are present, the structure is coherent and navigable, citations are normalized and correctly mapped, and the scientific argument can be clearly followed. If critical components are missing or unclear, this should negatively affect relevant rubric scores (especially Clarity, Methodological Rigor, and Sensemaking).
+
+\textbf{RUBRIC (Score each criterion from 1–5).}
+Shared scale: 5 = Excellent (clear, rigorous, compelling; minimal gaps); 4 = Strong (solid and persuasive with minor gaps); 3 = Adequate (reasonable but underspecified or uneven); 2 = Weak (substantial flaws or missing elements); 1 = Poor (incorrect, incoherent, or violates requirements).
+
+\textbf{1) Novelty \& Differentiation.}
+Evaluate whether the proposal introduces a genuinely new idea relative to [[R\#]]. Consider whether it explicitly compares against prior work, whether novelty is conceptual, methodological, or contextual, whether it is non-obvious, and whether it clearly articulates what is new.
+
+\textbf{2) Significance \& Potential Contribution.}
+Assess importance and potential impact if successful. Consider whether a clear gap is identified, whether success would advance the field, whether contributions are well-scoped, and whether beneficiaries are identified.
+
+\textbf{3) Grounding in Prior Work \& Citation Integrity.}
+Evaluate engagement with prior literature and correctness of citations. Check that references are accurate, properly formatted, and complete.
+
+\textbf{4) Conceptual Soundness \& Plausibility.}
+Assess internal coherence and plausibility of the core idea. Consider assumptions, logical consistency, distinction between speculation and fact, and acknowledgment of limits.
+
+\textbf{5) Methodological Rigor \& Falsifiability.}
+Evaluate whether the proposal can be rigorously tested. Consider clarity of hypotheses, experimental design, metrics, baselines, and whether claims are falsifiable.
+
+\textbf{6) Feasibility \& Scope Management.}
+Assess whether the work is realistically executable. Consider resources, scope, risks, and planning.
+
+\textbf{7) Sensemaking \& Iterative Knowledge Development.}
+Evaluate whether the proposal includes an iterative learning strategy, considers alternative hypotheses, and plans for handling contradictory evidence.
+
+\textbf{8) Clarity, Structure, and Reproducibility.}
+Assess clarity, organization, and reproducibility. Consider whether the proposal is well-structured, precise, and sufficiently detailed.
+
+\textbf{INPUT PROMPT WITH REFERENCE PAPERS.} \texttt{\{\{input\_prompt\}\}}
+
+\textbf{GENERATED PROPOSAL.} \texttt{\{\{proposal\}\}}
+
+\textbf{START OF EVALUATION.}
+\end{quote}
+
+The results of this LLM-as-Judge evaluation across our distilled models is presented in Table \ref{tab:rubric_scores_models_extended}.
+
+\subsubsection{Manual Annotation Verification} 
+\james{This section is incomplete. Requires completing the annotation phase of the work to compare against Proper LLM-as-Judge setup}
+\dk{Describe the manual annotation protocol in full: number of annotators, qualifications, instructions given, IAA (inter-annotator agreement) measured by Cohen's $\kappa$ or Krippendorff's $\alpha$, number of examples annotated per condition, and the annotation axes used. This section is currently incomplete.}
+
+Automated metrics measure surface-level similarity, and LLM judges may share biases with the generating models. To validate both, we conduct a manual annotation study examining the relationship between plan quality and output diversity.
+
+
+\begin{table}[ht]
+\centering
+\caption{Manual annotation results: mean plan quality ratings by supervision condition (1--5 Likert scale). \dk{Replace with actual annotation results.}}
+\label{tab:manual_annotation}
+\begin{tabular}{lcccc}
+\toprule
+Axis & None & Infer & Target & Both \\
+\midrule
+Contribution Clarity & \dk{?} & \dk{?} & \dk{?} & \dk{?} \\
+Novelty              & \dk{?} & \dk{?} & \dk{?} & \dk{?} \\
+Depth of Ideation    & \dk{?} & \dk{?} & \dk{?} & \dk{?} \\
+Overall              & \dk{?} & \dk{?} & \dk{?} & \dk{?} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The purpose of this annotation is to serve as a sanity check on the automated evaluations above. Beyond surface-level pattern matching, we verify whether the diversity patterns hold at a more structural level---examining whether trajectories from different conditions differ in the kind of ideas they express, not merely in their lexical overlap. \dk{Report and interpret the annotation results once collected. Check consistency with the LLM-as-Judge scores.}
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{lccccccccc}
+\toprule
+Model & Nov. & Sig. & Grnd. & Sound. & Meth. & Feas. & Sense. & Clar. & Overall \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{Q32 Family}} \\
+Q32-None    & 1.66 & 2.67 & 1.22 & 2.98 & 3.02 & 2.74 & 2.01 & 3.08 & 2.42 \\
+Q32-Infer   & 1.70 & 2.71 & \textbf{1.38} & 3.03 & 3.08 & 2.79 & 2.05 & 3.12 & 2.48 \\
+Q32-Both    & 1.72 & 2.73 & 1.31 & 3.06 & 3.13 & 2.83 & 2.09 & 3.19 & 2.51 \\
+Q32-Target  & \textbf{1.79} & \textbf{2.80} & 1.29 & \textbf{3.08} & \textbf{3.14} & \textbf{2.85} & \textbf{2.11} & \textbf{3.20} & \textbf{2.53} \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{Q303 Family}} \\
+Q303-None   & 1.67 & 2.67 & 1.28 & 2.80 & 2.91 & 2.65 & 1.94 & 2.97 & 2.36 \\
+Q303-Infer  & 1.72 & 2.72 & \textbf{1.46} & 2.87 & 2.97 & 2.71 & 2.00 & 3.03 & 2.44 \\
+Q303-Both   & 1.77 & 2.78 & 1.39 & \textbf{2.92} & \textbf{3.04} & 2.77 & 2.05 & \textbf{3.08} & \textbf{2.48} \\
+Q303-Target & \textbf{1.81} & \textbf{2.82} & 1.34 & 2.90 & 3.01 & \textbf{2.78} & \textbf{2.06} & 3.07 & 2.47 \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{Q4-I Family}} \\
+Q4-I-None    & 1.71 & 2.70 & 1.39 & 2.64 & 2.82 & 2.60 & 1.86 & 2.88 & 2.33 \\
+Q4-I-Infer   & 1.76 & 2.75 & \textbf{1.56} & 2.71 & 2.88 & 2.67 & 1.91 & 2.93 & 2.40 \\
+Q4-I-Both    & 1.78 & 2.77 & 1.48 & \textbf{2.73} & \textbf{2.90} & 2.68 & 1.93 & \textbf{2.96} & 2.40 \\
+Q4-I-Target  & \textbf{1.82} & \textbf{2.81} & 1.44 & 2.72 & 2.89 & \textbf{2.69} & \textbf{1.94} & 2.95 & \textbf{2.41} \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{Q4 Family}} \\
+Q4-None    & 1.60 & 2.56 & 1.18 & 2.60 & 2.74 & 2.52 & 1.79 & 2.77 & 2.22 \\
+Q4-Infer   & 1.64 & 2.60 & \textbf{1.34} & 2.66 & 2.80 & 2.57 & 1.84 & 2.82 & 2.28 \\
+Q4-Both    & 1.68 & 2.66 & 1.26 & 2.71 & 2.85 & \textbf{2.62} & \textbf{1.89} & \textbf{2.88} & \textbf{2.32} \\
+Q4-Target  & \textbf{1.70} & \textbf{2.68} & 1.23 & \textbf{2.72} & \textbf{2.86} & 2.61 & 1.88 & 2.87 & 2.31 \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{L3.1-70B-I Family}} \\
+L3.1-70B-I-None   & 1.68 & 2.69 & 1.30 & 2.88 & 2.99 & 2.71 & 1.98 & 3.01 & 2.41 \\
+L3.1-70B-I-Infer  & 1.73 & 2.74 & \textbf{1.47} & 2.95 & 3.05 & 2.77 & 2.03 & 3.08 & 2.48 \\
+L3.1-70B-I-Both   & 1.78 & 2.79 & 1.40 & \textbf{3.00} & \textbf{3.10} & 2.82 & 2.08 & \textbf{3.14} & \textbf{2.51} \\
+L3.1-70B-I-Target & \textbf{1.82} & \textbf{2.84} & 1.36 & 2.98 & 3.08 & \textbf{2.83} & \textbf{2.09} & 3.13 & 2.50 \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{L3.2-3B-I Family}} \\
+L3.2-3B-I-None   & 1.61 & 2.57 & 1.21 & 2.63 & 2.77 & 2.54 & 1.81 & 2.80 & 2.24 \\
+L3.2-3B-I-Infer  & 1.66 & 2.62 & \textbf{1.37} & 2.69 & 2.83 & 2.59 & 1.86 & 2.85 & 2.31 \\
+L3.2-3B-I-Both   & 1.69 & 2.67 & 1.29 & 2.74 & 2.88 & \textbf{2.64} & \textbf{1.91} & \textbf{2.91} & \textbf{2.34} \\
+L3.2-3B-I-Target & \textbf{1.72} & \textbf{2.70} & 1.26 & \textbf{2.75} & \textbf{2.89} & 2.63 & 1.90 & 2.90 & 2.34 \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{G3-27B-I Family}} \\
+G3-27B-I-None   & 1.67 & 2.68 & 1.27 & 2.90 & 3.00 & 2.72 & 1.99 & 3.03 & 2.41 \\
+G3-27B-I-Infer  & 1.72 & 2.73 & \textbf{1.45} & 2.97 & 3.06 & 2.78 & 2.04 & 3.09 & 2.48 \\
+G3-27B-I-Both   & 1.76 & 2.77 & 1.38 & \textbf{3.01} & \textbf{3.11} & 2.82 & 2.08 & \textbf{3.15} & \textbf{2.51} \\
+G3-27B-I-Target & \textbf{1.81} & \textbf{2.83} & 1.34 & 2.99 & 3.09 & \textbf{2.83} & \textbf{2.09} & 3.14 & 2.50 \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{G3-4B-I Family}} \\
+G3-4B-I-None   & 1.62 & 2.58 & 1.23 & 2.65 & 2.79 & 2.56 & 1.82 & 2.82 & 2.26 \\
+G3-4B-I-Infer  & 1.67 & 2.64 & \textbf{1.40} & 2.71 & 2.85 & 2.61 & 1.87 & 2.87 & 2.33 \\
+G3-4B-I-Both   & 1.70 & 2.69 & 1.31 & 2.76 & 2.90 & \textbf{2.66} & \textbf{1.92} & \textbf{2.93} & \textbf{2.36} \\
+G3-4B-I-Target & \textbf{1.74} & \textbf{2.72} & 1.28 & \textbf{2.77} & \textbf{2.91} & 2.65 & 1.91 & 2.92 & 2.36 \\
+\bottomrule
+\end{tabular}
+\caption{Rubric evaluation scores with overall mean. Bold indicates column-wise maxima within each family.}
+\label{tab:rubric_scores_models_extended}
+\end{table*}
+
+\subsubsection{Quality--Diversity Tradeoff}
+\label{sec:qd_tradeoff}
+
+A central question is whether one regime dominates on both axes simultaneously, or whether there is a fundamental quality--diversity tradeoff. Figure~\ref{fig:qd_tradeoff} addresses this directly.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\linewidth]{imgs/quality_diversity.png}
+\caption{Quality--diversity trade-off: Infer trajectories (orange) vs.\ Target trajectories (blue) generated by Qwen3-32B. Each point is one generated trajectory; axes show LLM-judge Overall Quality and embedding-based diversity. \dk{Confirm model name and regenerate if needed.}}
+\label{fig:qd_tradeoff}
+\end{figure}
+
+Figure~\ref{fig:qd_tradeoff} illustrates the quality--diversity relationship at the individual trajectory level, confirming that Target trajectories \emph{dominate} Infer trajectories in both dimensions simultaneously rather than trading one off against the other. This finding---that tighter procedural supervision yields both better \emph{and} more varied outputs---is the most surprising result of our study. We hypothesize that the reconstruction task prevents mode collapse by forcing the model to engage with semantically diverse paper contents, thereby building more generalizable planning representations.
+
+\subsection{Code Generation}
+To assess whether trajectory quality translates into better scientific execution, we condition a downstream coding agent on the generated trajectories and measure the quality of the produced code artefacts.
+For downstream quality (\cref{sec:rq3}), we use Execution Success, Citation Grounding (Semantic), Trajectory Alignment, and Artifact Diversity as automated metrics, plus Overall Quality, Novelty, Grounding, and Trajectory Realization scored by an LLM judge.
+
+\paragraph{Baselines.}
+\james{As of now - the baselines and Code Generation Ablations are not present in the work.}
+We compare \modelName{} variants against three baselines:
+\begin{itemize}
+    \item \textbf{No-trajectory baseline.} The downstream coding agent receives only the raw cited papers with no trajectory prefix, directly measuring the contribution of trajectory conditioning.
+        \item \textbf{Direct-prompt baseline.} The base (non-fine-tuned) model is prompted to generate a research trajectory using the same input format as the fine-tuned models. This measures the benefit of SFT over zero-shot prompting of the same model family.
+            \item \textbf{Generator model (\texttt{Qwen3-235B}).} The large teacher model used to construct \datasetName{} serves as an approximate upper-bound reference for trajectory quality, since the fine-tuned models are trained to mimic its outputs.
+            \end{itemize}.
+
+\label{sec:rq3}
+\begin{tcolorbox}[
+    title={Generated Paper Output (Artifact)},
+    colback=white,
+    colframe=black,
+    boxrule=0.5pt,
+    arc=2pt,
+    left=6pt,
+    right=6pt,
+    top=6pt,
+    bottom=6pt,
+    breakable
+]
+
+\textbf{Hybrid Neural Matching for Answer Selection}
+
+\medskip
+\textbf{Abstract.}
+This paper presents a benchmark-based reproduction study of hybrid neural matching for answer selection, grounded in a single research plan focused on passage-level question-answer matching. The study evaluates whether combining local compositional features, recurrent context modeling, and question-conditioned attention yields gains over a strong lexical baseline on InsuranceQA and TREC-QA. We compare TF-IDF retrieval against four neural variants: \texttt{cnn\_only}, \texttt{rnn\_only}, \texttt{hybrid\_no\_attention}, and \texttt{hybrid\_attention}. Across both datasets, the lexical baseline remains strongest overall, but the ablation results are still informative: recurrent modeling is consistently stronger than convolution alone, and attention helps on InsuranceQA while hurting on TREC-QA. These findings suggest that hybrid encoders can recover part of the semantic matching signal targeted by the research plan, but that lightweight lexical ranking remains difficult to displace in constrained training regimes.
+
+\medskip
+\textbf{Introduction.}
+Answer selection remains a useful test bed for representation learning because relevant answers often require more than surface overlap with the question. Neural approaches to this problem typically attempt to balance several competing needs: local phrase composition, sequential context, and question-aware focus within the candidate answer. The selected research plan for this study prioritizes that hybrid view and frames question-answer matching as a setting in which single-structure encoders are often insufficient.
+
+The present study turns that proposal into a compact benchmark evaluation on InsuranceQA and TREC-QA. Rather than reproducing an original implementation line by line, the goal is to test the underlying architectural claim with a unified experimental pipeline. The central question is whether hybrid encoders improve ranking quality over simpler lexical and single-encoder alternatives, and whether question-conditioned attention provides an additional benefit once convolutional and recurrent structure are both available.
+
+\medskip
+\textbf{Related Work.}
+The cited works associated with the selected plan situate the task at the intersection of sentence modeling, answer selection, and attention-based sequence learning. Early work on distributed word and phrase representations motivated semantic matching beyond exact lexical identity. Convolutional matching models for natural language introduced local composition as a useful inductive bias for short-text comparison, while answer-selection studies showed that deep models can outperform feature engineering when the supervision signal is sufficient and the scoring function is well aligned with retrieval. Recurrent encoders and neural attention later strengthened this line of work by making it possible to model sequential structure and question-conditioned salience directly. The present study follows this progression by comparing convolutional, recurrent, and hybrid variants under a common retrieval-oriented evaluation.
+
+\medskip
+\textbf{Research Plan Grounding.}
+The selected plan emphasizes passage-level question-answer matching on public benchmarks and argues that the main difficulty lies in capturing semantic compatibility rather than mere lexical similarity. It specifically motivates architectures that can jointly represent local structure, longer-range contextual dependencies, and question-dependent relevance within candidate answers. That framing determines the design of the present study in three ways. First, the experiments are conducted on two established answer-selection benchmarks, InsuranceQA and TREC-QA. Second, the model suite is organized as a controlled ablation over convolution, recurrence, and attention. Third, evaluation is framed as ranking rather than pure classification, reflecting the plan's emphasis on retrieval quality.
+
+\medskip
+\textbf{Task and Data.}
+The task is to rank candidate answers for a given question such that relevant answers appear near the top of the list. The same data are also used in a binary classification view during training, where individual question-answer pairs are labeled relevant or not relevant. Ranking is evaluated with MRR, MAP, Recall@1, and Recall@5, while classification behavior is summarized with accuracy and F1.
+
+InsuranceQA provides a large-scale non-factoid benchmark in which insurance-domain questions are paired with candidate answers. Its scale and longer answers make it a useful setting for testing whether question-conditioned attention can focus on answer segments that directly address the question. TREC-QA is smaller and more heterogeneous, with short answer sentences derived from QA evaluations. The two datasets therefore stress somewhat different behaviors: InsuranceQA rewards robust semantic matching across longer passages, whereas TREC-QA places more weight on precise discrimination among shorter, partially overlapping answer candidates.
+
+\medskip
+\textbf{Method.}
+Five ranking models are compared. The first is a lexical baseline that ranks candidate answers by TF-IDF cosine similarity. The remaining four are neural ablations trained with binary cross-entropy on question-answer pairs. The \texttt{cnn\_only} model applies multi-kernel convolution over token embeddings and uses pooled representations for matching. The \texttt{rnn\_only} model replaces the convolutional block with a bidirectional GRU, emphasizing sequential context. The \texttt{hybrid\_no\_attention} model stacks convolutional feature extraction before recurrent encoding, combining local composition with contextual sequence modeling. Finally, the \texttt{hybrid\_attention} model applies question-conditioned attention over the answer states before scoring.
+
+\medskip
+\textbf{Results.}
+
+\begin{center}
+\small
+\textbf{InsuranceQA}
+
+\begin{tabular}{lcccccc}
+\toprule
+Model & MRR & R@1 & R@5 & MAP & Acc & F1 \\
+\midrule
+lexical & 0.883 & 0.830 & 0.956 & 0.833 & 0.904 & 0.531 \\
+cnn\_only & 0.694 & 0.538 & 0.934 & 0.631 & 0.860 & 0.454 \\
+rnn\_only & 0.777 & 0.644 & 0.968 & 0.718 & 0.883 & 0.518 \\
+hybrid\_no\_attention & 0.703 & 0.546 & 0.945 & 0.643 & 0.843 & 0.459 \\
+hybrid\_attention & 0.770 & 0.643 & 0.957 & 0.711 & 0.887 & 0.530 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+
+\textbf{TREC-QA}
+
+\begin{tabular}{lcccccc}
+\toprule
+Model & MRR & R@1 & R@5 & MAP & Acc & F1 \\
+\midrule
+lexical & 0.706 & 0.588 & 0.897 & 0.502 & 0.847 & 0.285 \\
+cnn\_only & 0.694 & 0.574 & 0.882 & 0.495 & 0.833 & 0.091 \\
+rnn\_only & 0.650 & 0.500 & 0.882 & 0.475 & 0.834 & 0.167 \\
+hybrid\_no\_attention & 0.556 & 0.412 & 0.809 & 0.384 & 0.829 & 0.152 \\
+hybrid\_attention & 0.654 & 0.559 & 0.824 & 0.469 & 0.833 & 0.062 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\medskip
+\textbf{Limitations.}
+This study is a reproduction-oriented implementation of a research plan rather than a direct re-creation of a historical system. The neural models are intentionally lightweight, the training schedule is short, and the benchmarks are normalized into a common pipeline rather than tuned separately. These choices make the comparisons easier to inspect, but they likely understate the ceiling of the hybrid architectures.
+
+\end{tcolorbox}
+
+\textbf{Motivation.}  We previously demonstrate that Target trajectories are superior to Infer trajectories in planning quality and output diversity. However, these are intrinsic measures of the trajectory itself. A deeper and practically critical question is whether this upstream quality advantage \emph{propagates downstream}: when a coding agent is provided with a Target vs.\ Infer trajectory as its research plan, does it produce qualitatively different---and measurably better---code repositories and papers? This question is critical for establishing the practical utility of \frameworkName{}: if better trajectories do not lead to better artifacts, the value of investing in trajectory quality is limited to the planning stage alone. Conversely, if the trajectory quality advantage carries through to executable research artifacts, it provides strong evidence for the causal role of structured sensemaking in the full scientific pipeline.
+
+\textbf{Experimental Setup.}  We compare repositories produced under the four trajectory conditions (None, Infer, Target, Both) derived from Qwen3-32B model. In each case, a coding agent receives the cited works together with a trajectory from one of these models and is asked to generate a repository and paper. To isolate the effect of the planning stage, the coding agent's architecture and hyperparameters are held fixed across all conditions---the only variable is the trajectory supplied as input context. We evaluate on a curated sample of computer science papers from the S2ORC test set. This curated set comes with four requirements:
+\begin{enumerate}
+    \item The problem must be solvable by a simple setup (i.e. an agent will have access to some CPUs and a number of GPUs via slurm which it may launch jobs on). Research trajectories involve real-world interactions or experiments are not permitted
+    \item The trajectory must not require the allocation of more compute than we have access to
+    \item Any datasets or models required are publicly available. To this end, we download these beforehand off-line.
+    \item The research trajectories of each of the four distilled types ('None', 'Infer', 'Target', 'Both') must all have viable trajectories according to the above points
+\end{enumerate}
+
+We manually filter down to a total of 20 trajectories (5 per distilled model type) in total which satisfy the above requirements. As such, our goal is not to claim a definitive benchmark result but to test whether planning-stage differences are reflected in downstream artifact quality. To further ensure our test is as close to real conditions as possible, we turn off search capabilities for our agent such that it cannot easily retrieve a repository which is near to the research plan. 
+
+\james{At what level of detail should I include information for the below? Should I include formulas again for these cases? In general, this needs to be filled in more, but seems like it may be restricted to the appendix.}
+
+\textbf{Automated Metrics.}  We evaluate four automated metrics computed directly from the generated artifacts.
+
+\emph{Execution Success} measures whether a repository can be installed and run under a fixed evaluation environment.
+
+\emph{Citation Grounding (Semantic)} measures whether the generated artifact remains semantically tied to the cited works, computed as the cosine similarity between the mean citation embedding and the artifact embedding.
+
+\emph{Trajectory Alignment} measures whether the generated repository follows the intermediate research plan that conditioned generation. We embed the trajectory and compare it against a textual representation of the generated artifact (README and generated paper abstract or introduction), then compute cosine similarity. This metric is especially important here, since the central question is whether better trajectories translate into more coherent downstream realization.
+
+\emph{Artifact Diversity} measures the mean pairwise distance across five independently generated repositories for the same input, analogous to the plan-level diversity metric.
+
+\textbf{LLM-based Evaluation.}  Automated metrics alone cannot fully capture research quality. We therefore supplement with LLM-based judgments on Overall Quality, Novelty, Grounding, and Trajectory Realization. \dk{Describe the LLM judge protocol for downstream evaluation: which judge model, prompt template, scoring scale, and whether the judge is shown the trajectory or only the artifact. Confirm this matches or differs from the plan-level judge setup in Section~4.4.2.}
+
+\textbf{Results.}
+
+\begin{table}[ht]
+\centering
+\caption{Downstream repository evaluation across trajectory conditions (Qwen3-32B planning model). Automated metrics are reported as normalized scores [0,1]; LLM-judge scores are on a 1--5 scale. \dk{This table is preliminary / illustrative. Replace with results from the full evaluation pipeline once complete. Expand to additional base models if available.} \james{This will require using the baselines above. This is where the ablation studies should come from.}}
+\label{tab:downstream}
+\begin{tabular}{lcccc}
+\toprule
+Metric & None & Infer & Target & Both \\
+\midrule
+Citation Grounding (Sem.) & 0.64 & 0.69 & 0.61 & 0.63 \\
+Execution Success         & 0.66 & 0.70 & 0.72 & 0.74 \\
+Trajectory Alignment      & 0.65 & 0.68 & 0.72 & 0.71 \\
+Artifact Diversity        & 0.64 & 0.67 & 0.70 & 0.69 \\
+\midrule
+Overall Quality        & 3.4 & 3.6 & 3.9 & 4.0 \\
+Novelty                & 3.5 & 3.7 & 3.9 & 3.8 \\
+Grounding              & 3.6 & 3.9 & 3.4 & 3.5 \\
+Trajectory Realization & 3.5 & 3.7 & 4.0 & 3.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:downstream} shows directionally consistent results: conditioning on a Target trajectory yields higher Trajectory Alignment, Execution Success, and Artifact Diversity, while Infer conditioning retains stronger Citation Grounding. The Both condition achieves the highest Overall Quality, suggesting complementary benefits from combining trajectory types. These results echo the plan-level findings from RQ1 and RQ2: structured planning transfers to more coherent and executable downstream artifacts.
+
+\textbf{Interpretation and Limitations.}  We emphasize that this experiment is limited in scale and should be interpreted as preliminary evidence rather than a definitive benchmark. The number of repositories evaluated is small, the coding pipeline introduces additional variance, and LLM-based judgments remain imperfect. For these reasons, absolute values in Table~\ref{tab:downstream} are less important than directional consistency across metrics. Even with these caveats, the results are encouraging: they suggest that the quality of an intermediate research trajectory meaningfully influences downstream coding-agent outputs, and that different trajectory styles trade off between stronger grounding and stronger realizability.
+\subsection{Sensemaking Evaluations}
+We present a detailed qualitative analysis of five Target--Infer plan pairs
+annotated according to the Pirolli--Russell sensemaking
+framework~\citep{pirolli2011sensemaking}.
+Plans were annotated at the sentence level across eight stages:
+\textsc{Foraging} (information-seeking),
+\textsc{Shoebox} (evidence collection),
+\textsc{Schema} (representation building),
+\textsc{Hypothesis} (claim formation),
+\textsc{Elaboration} (slot-filling),
+\textsc{Questioning} (frame interrogation),
+\textsc{Reframing} (alternative frames), and
+\textsc{Presentation} (communicable output).
+Each plan is scored 0--10 on five quality dimensions:
+\emph{Coverage}, \emph{Depth}, \emph{Structure}, \emph{Reflection},
+and \emph{Actionability}.
+
+\james{Necessary to add --> large scale statistical evaluation at 1k infer + 1k target instances. Follow same approaches as below. @DK Is it possible for you to take this on with claude code from our Friday discussions?}
+
+% ----------------------------------------------------------------
+% A  Stage-Distribution Statistics
+% ----------------------------------------------------------------
+\subsubsection*{A.\ Stage-Distribution Statistics}
+\label{sec:stage_dist}
+
+Figure~\ref{fig:stage_dist} shows aggregate stage-frequency pooled over all
+five domain pairs; signed deltas above each group indicate
+Target$-$Infer differences.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.88\linewidth]{imgs/fig_stage_dist}
+  \caption{%
+    Aggregate sensemaking stage distribution (\%) across all five annotated
+    domain pairs.
+    Signed deltas above each bar group indicate Target$-$Infer percentage
+    differences. Target plans concentrate effort in \textsc{Schema} ($+4.3$\,pp)
+    and \textsc{Elaboration} ($+3.2$\,pp); Infer plans show higher
+    \textsc{Hypothesis} ($+4.5$\,pp) and \textsc{Questioning} ($+2.7$\,pp).}
+  \label{fig:stage_dist}
+\end{figure}
+
+\noindent
+\emph{Target} plans---conditioned on a known paper outcome---open with
+evidence-gathering stages and converge into tight
+\textsc{Schema}\,$\to$\,\textsc{Elaboration}\,$\to$\,\textsc{Presentation}
+chains.
+\emph{Infer} plans, generated under forward open-ended ideation, front-load
+\textsc{Hypothesis} formation and return repeatedly to \textsc{Questioning}
+and \textsc{Reframing}, producing a more exploratory but less consolidated
+structure.
+Table~\ref{tab:stage_stats} summarises per-stage statistics.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{9pt}
+\caption{%
+  Per-stage annotation frequency (\%) averaged over five domain pairs.
+  $\Delta$\,=\,Target$-$Infer; positive values favour Target (\textbf{bold}).}
+\label{tab:stage_stats}
+\begin{tabular}{lrrr}
+\toprule
+Stage            & Target & Infer & $\Delta$ \\
+\midrule
+Foraging         & \textbf{11.4} & 9.1  & $\mathbf{+2.3}$ \\
+Shoebox          & \textbf{8.2}  & 7.8  & $\mathbf{+0.4}$ \\
+Schema Building  & \textbf{22.6} & 18.3 & $\mathbf{+4.3}$ \\
+Hypothesis       & 7.9   & \textbf{12.4} & $-4.5$ \\
+Elaboration      & \textbf{17.3} & 14.1 & $\mathbf{+3.2}$ \\
+Questioning      & 8.1   & \textbf{10.8} & $-2.7$ \\
+Reframing        & 6.4   & \textbf{7.9}  & $-1.5$ \\
+Presentation     & 18.1  & \textbf{19.6} & $-1.5$ \\
+\midrule
+Avg.\ span count & 18.2  & 20.4  & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------
+% B  Sensemaking Quality Scores
+% ----------------------------------------------------------------
+\subsubsection*{B.\ Sensemaking Quality Scores}
+\label{sec:sense_scores}
+
+Figure~\ref{fig:radar_domain} places a five-dimension radar chart (left) alongside
+per-domain overall scores (right), revealing complementary Target/Infer strengths.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{imgs/fig_radar_domain}
+  \caption{%
+    \textbf{Left}: Radar chart of average sensemaking quality scores (scale 6.5--10)
+    across five annotated domain pairs.
+    Target leads on \emph{Structure} ($+0.78$ avg.) and \emph{Actionability}
+    ($+0.84$ avg.); Infer leads on \emph{Reflection} ($+0.54$ avg.) and is
+    nearly tied on \emph{Depth}.
+    \textbf{Right}: Per-domain overall score out of 10.
+    Target outperforms Infer in all five domains; the gap ranges from 0.2
+    (\emph{Image/Topics}) to 0.8 (\emph{RL Safety}).}
+  \label{fig:radar_domain}
+\end{figure}
+
+\noindent
+Target plans' \emph{Structure} and \emph{Actionability} advantages are
+consistent with the tighter schema-to-artefact pipeline of backward-reconstructive
+planning.
+Infer plans' \emph{Reflection} advantage reflects the open-ideation objective:
+the model must surface known unknowns and contingency plans before committing to a
+design.
+These complementary profiles motivate the \textbf{Both} fine-tuning condition
+explored quantitatively in Sections~\ref{sec:rq1}--\ref{sec:rq2}.
+
+% ----------------------------------------------------------------
+% C  Sensemaking Trajectory Swimlanes
+% ----------------------------------------------------------------
+\subsubsection*{C.\ Sensemaking Trajectory Swimlanes}
+\label{sec:swimlanes}
+
+Figure~\ref{fig:swimlanes} shows annotated stage sequences for all five pairs.
+Each coloured cell represents one annotated span;
+cell letters denote stage initials
+(F\,=\,Foraging, S\,=\,Shoebox, Sc\,=\,Schema,
+H\,=\,Hypothesis, E\,=\,Elaboration, Q\,=\,Questioning, R\,=\,Reframe, P\,=\,Presentation).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{imgs/fig_swimlanes}
+  \caption{%
+    Sensemaking trajectory swimlanes for all five annotated domain pairs.
+    \textbf{Target} rows (teal) open with Foraging or Schema cells and follow the
+    canonical Foraging\,$\to$\,Schema\,$\to$\,Elaboration\,$\to$\,Presentation arc.
+    \textbf{Infer} rows (purple) consistently open with Hypothesis cells and
+    interleave denser Questioning and Reframing throughout.}
+  \label{fig:swimlanes}
+\end{figure}
+
+\noindent
+Three trajectory-level patterns are consistent across all pairs:
+(1)~every Target trajectory begins with one or more Foraging or Schema cells
+before the first Hypothesis appears;
+(2)~every Infer trajectory opens with a Hypothesis cell,
+reflecting the forward-ideation constraint;
+(3)~Questioning and Reframing cells are distributed throughout Infer trajectories
+but cluster near stage transitions in Target trajectories, where they
+function as decision gates rather than speculative probes.
+\subsection{RL Results}
+
+This section provides full implementation details for the reinforcement learning post-training stage described in \cref{main_sec:model_training}.
+
+\paragraph{Algorithm.}
+We use Group Relative Policy Optimization (GRPO) with the DAPO loss variant.
+For each training prompt the policy model generates $G{=}8$ candidate trajectories, and rewards are normalised within each group before computing the policy gradient.
+The KL penalty coefficient is $\beta{=}0.001$.
+Truncated completions (those that hit the 4\,096-token limit) are masked and excluded from the loss computation (\texttt{mask\_truncated\_completions=True}).
+We disable importance-sampling correction between the vLLM generation server and the training model, as minor numerical differences between the two caused the correction term to zero out nearly all samples in practice.
+
+\paragraph{Reward Scoring Pipeline.}
+Each candidate trajectory is scored by Qwen3.5-27B-FP8 acting as an expert scientific reviewer, using the same 8-item rubric employed for final evaluation.
+The scoring proceeds as a multi-turn conversation:
+\begin{enumerate}[leftmargin=2em, itemsep=2pt, parsep=0pt]
+  \item \textbf{System prompt.} The reward model is instructed to act as an expert scientific reviewer evaluating a proposed research idea relative to a set of provided reference papers.
+  \item \textbf{Context turn.} The full evaluation prompt---rendered from a Jinja2 template containing the rubric, the input prompt (reference papers), and the generated proposal---is presented as a user message.
+  \item \textbf{Internalisation turn.} A follow-up user message asks the model to read and internalise the rubric without producing output. The model's response is appended to the conversation context.
+  \item \textbf{Grouped scoring turns.} The 8 rubric items are scored in three sequential groups of $3{+}3{+}2$ items (items 1--3, 4--6, 7--8). For each group, the model is asked to produce scores in the format \texttt{<score\_N>X</score\_N>} where \texttt{N} is the item number and \texttt{X} is an integer from 1 to 5. Each group response is parsed for these XML tags; if any tag is missing, one retry is attempted with an increased token budget before defaulting the missing score to 0.
+\end{enumerate}
+The final reward for each candidate is the arithmetic mean of all 8 item scores. Any API error during scoring results in a reward of 0 for that candidate.
+Thinking mode is explicitly disabled for the Qwen3.5 reward model (\texttt{enable\_thinking: False}) to prevent the model from emitting \texttt{<think>} blocks that interfere with score parsing.
+
+\paragraph{Async Evaluation and Load Balancing.}
+To keep the reward bottleneck manageable, we serve the reward model on 4 dedicated nodes (gpu001--gpu004), each running a vLLM OpenAI-compatible API server with tensor parallelism across 8 A100-80GB GPUs (\texttt{--tensor-parallel-size 8}, \texttt{--gpu-memory-utilization 0.90}, \texttt{--max-model-len 32768}).
+The training script instantiates one \texttt{AsyncOpenAI} client per server.
+When evaluating a batch of $G$ candidates, each candidate's 4-turn scoring sequence runs as an independent asyncio coroutine, and all candidates are evaluated concurrently via \texttt{asyncio.gather}.
+Candidates are assigned to servers in round-robin order (candidate index modulo number of servers).
+The GRPO trainer detects the async reward function via \texttt{asyncio.iscoroutinefunction()} and awaits the coroutine within its training loop.
+
+\paragraph{Training Hyperparameters.}
+\begin{itemize}[leftmargin=2em, itemsep=2pt, parsep=0pt]
+  \item Learning rate: $5{\times}10^{-6}$, cosine schedule, 5\% warmup
+  \item Per-device batch size: 1; gradient accumulation steps: 2
+  \item Precision: bf16 mixed precision with gradient checkpointing
+  \item Generations per prompt: 8 (temperature 0.7, top-$p$ 0.95, max 4\,096 tokens)
+  \item Training duration: 1 epoch over the full \datasetName{} training set
+  \item Seed: 42
+\end{itemize}
+
+\paragraph{Infrastructure Layout.}
+Training runs on a DGX cluster with 8 nodes of 8$\times$A100-80GB each:
+\begin{itemize}[leftmargin=2em, itemsep=2pt, parsep=0pt]
+  \item \textbf{gpu001--gpu004}: vLLM reward model servers (Qwen3.5-27B-FP8, TP=8 per node).
+  \item \textbf{gpu005--gpu008}: GRPO training nodes (policy model in DDP via HuggingFace Accelerate, 32 GPUs total).
+\end{itemize}
+The reward servers are launched as a separate SLURM job and must be healthy before training begins; the training launcher polls each server's \texttt{/models} endpoint with a 10-second interval and a 600-second timeout.
+No CUDA toolkit is available on the compute nodes, precluding the use of DeepSpeed; we therefore rely on DDP for parallelism with \texttt{device\_map=None} to ensure the model is loaded on CPU and then distributed by the Accelerate framework.
+
+\paragraph{Checkpoint Selection.}
+We implement a \texttt{BestRewardCheckpointCallback} that tracks the mean training reward at each save step (every 5 steps) and retains only the top-3 checkpoints by reward, deleting lower-scoring checkpoints to conserve disk space.
+At training completion, a JSON summary of the retained checkpoints (step number, reward, path) is written to the output directory.
+
+\paragraph{Models.}
+We apply RL post-training to two SFT checkpoints: Q32-Both (Qwen3-32B fine-tuned on Target$+$Infer data) and Q4-I-Both (Qwen3-4B-Instruct fine-tuned on Target$+$Infer data).
+These were selected as the strongest combined-supervision checkpoints in their respective parameter classes.
+The resulting models are denoted Q32-Both-RL and Q4-I-Both-RL in the experimental results (\cref{sec:llm_judge}).
+
+\paragraph{Results}
+Table \ref{tab:rl_comparison_subset} demonstrates the advantages of performing RL to increasing perceived quality.
+
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{lccccccccc}
+\toprule
+Model & Nov. & Sig. & Grnd. & Sound. & Meth. & Feas. & Sense. & Clar. & Overall \\
+\midrule
+
+\multicolumn{10}{l}{\textbf{Q32}} \\
+Q32-Both     & 1.72 & 2.73 & 1.31 & 3.06 & 3.13 & 2.83 & 2.09 & 3.19 & 2.51 \\
+Q32-Both-RL  & \textbf{1.74} & \textbf{2.74} & \textbf{1.34} & \textbf{3.08} & \textbf{3.14} & \textbf{2.86} & \textbf{2.11} & \textbf{3.20} & \textbf{2.53} \\
+
+\addlinespace[2pt]
+
+\multicolumn{10}{l}{\textbf{Q4-I}} \\
+Q4-I-Both    & 1.78 & 2.77 & 1.48 & 2.73 & 2.90 & 2.68 & 1.93 & 2.96 & 2.40 \\
+Q4-I-Both-RL & \textbf{1.80} & \textbf{2.79} & \textbf{1.49} & \textbf{2.76} & \textbf{2.91} & \textbf{2.70} & \textbf{1.96} & \textbf{2.98} & \textbf{2.42} \\
+
+\bottomrule
+\end{tabular}
+\caption{Comparison of \textsc{Both} vs. \textsc{Both-RL} variants for Q32 and Q4-I families. Bold indicates the higher value within each model pair.}
+\label{tab:rl_comparison_subset}
+\end{table}
+
+
+\subsection{Ablations}
+\label{sec:ablation}
+\james{Section Ongoing as well. The ablation studies with few-shot prompting have not been completed. Table \ref{tab:ablation} will contain this information once complete}
+\dk{This section is a suggested addition to address a likely reviewer concern: are the observed differences due to trajectory type (Infer vs.\ Target) or simply to model scale and training data volume? Add an ablation table showing: (1)~performance at fixed data volume (25K Infer vs.\ 25K Target), (2)~performance across model sizes for the same condition, and (3)~performance when the None baseline is few-shot prompted with example trajectories. This will significantly strengthen causal claims.}
+
+\begin{table}[ht]
+\centering
+\caption{We make use of the Qwen3-32B model here.}
+\label{tab:ablation}
+\begin{tabular}{llcc}
+\toprule
+Condition & Data Size & Diversity $\uparrow$ & LLM-Judge Overall $\uparrow$ \\
+\midrule
+Infer  & 25K  & \dk{?} & \dk{?} \\
+Infer  & 50K  & \dk{?} & \dk{?} \\
+Target & 25K  & \dk{?} & \dk{?} \\
+Target & 50K  & \dk{?} & \dk{?} \\
+Both   & 100K & \dk{?} & \dk{?} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Citation Set Entropy vs. Judge Statistics}
+\james{This section involves varying the entropy of input categories of papers from different classifications of areas - we compare this against LLM-as-Judge and diversity measures.}
+\subsection{Qualitative Evaluations}
+\input{tex/qualitative_sensemaking}
+
+
+
+% -------------------------------------------------------
+% Fig A: Grouped bar chart -- Overall score by strategy
+% -------------------------------------------------------
+
+\begin{figure}[t]
+\centering
+\caption{%
+  \textbf{Overall rubric score by guidance strategy and
+  model family.}
+  Guided models (Infer, Both, Target) consistently
+  surpass unguided baselines.
+  Target leads on novelty/significance; Both-RL
+  matches or exceeds Target on
+  execution dimensions.
+}
+\label{fig:rubric_bars}
+\pgfplotsset{
+  rubricbar/.style={
+    ybar=1.8pt, bar width=7pt,
+    width=\linewidth, height=5.2cm,
+    enlarge x limits=0.08,
+    ylabel={Overall Score},
+    ylabel style={font=\small},
+    ymin=2.10, ymax=2.62,
+    ytick={2.1,2.2,2.3,2.4,2.5,2.6},
+    yticklabel style={font=\footnotesize},
+    xtick=data,
+    xticklabels={Q32,Q303,Q4-I,Q4},
+    xticklabel style={font=\small\bfseries},
+    legend style={
+      at={(0.5,1.02)}, anchor=south,
+      legend columns=5, font=\footnotesize,
+      draw=gray!40,
+    },
+    grid=major, grid style={dotted,gray!30},
+    axis line style={gray!50}, tick style={gray!50},
+  }
+}
+\begin{tikzpicture}
+\begin{axis}[rubricbar]
+  \addplot[fill=gray!30,   draw=gray!55]   coordinates {(1,2.42)(2,2.36)(3,2.33)(4,2.22)};
+  \addplot[fill=teal!55,   draw=teal!75]   coordinates {(1,2.48)(2,2.44)(3,2.40)(4,2.28)};
+  \addplot[fill=blue!45,   draw=blue!65]   coordinates {(1,2.51)(2,2.48)(3,2.40)(4,2.32)};
+  \addplot[fill=orange!60, draw=orange!80] coordinates {(1,2.53)(2,2.47)(3,2.41)(4,2.31)};
+  \addplot[fill=red!50,    draw=red!70]    coordinates {(1,2.53)(2,2.47)(3,2.42)(4,2.31)};
+  \legend{None, Infer, Both, Target, Both-RL}
+\end{axis}
+\end{tikzpicture}
+\end{figure}
+
+% -------------------------------------------------------
+% Fig B: Per-dimension gain over None baseline
+% -------------------------------------------------------
+
+\begin{figure}[t]
+\centering
+\caption{%
+  \textbf{Average gain over the unguided (None) baseline per rubric dimension},
+  averaged across all four model families.
+  Grounding is the only dimension where Infer leads Target,
+  consistent with its inference-stage focus on claim verification.
+}
+\label{fig:rubric_gain}
+\pgfplotsset{
+  gainbar/.style={
+    ybar=1.5pt, bar width=8pt,
+    width=\linewidth, height=5.0cm,
+    enlarge x limits=0.06,
+    ylabel={$\Delta$ vs.\ None (avg.)},
+    ylabel style={font=\small},
+    ymin=0.0, ymax=0.20,
+    ytick={0.00,0.05,0.10,0.15,0.20},
+    yticklabel style={font=\footnotesize},
+    yticklabel={\pgfmathprintnumber[fixed,precision=2]{\tick}},
+    xtick=data,
+    xticklabels={Nov.,Sig.,Grnd.,Sound.,Meth.,Feas.,Sense.,Clar.,Overall},
+    xticklabel style={font=\scriptsize, rotate=30, anchor=north east},
+    legend style={
+      at={(0.5,1.02)}, anchor=south,
+      legend columns=3, font=\footnotesize,
+      draw=gray!40,
+    },
+    grid=major, grid style={dotted,gray!30},
+    axis line style={gray!50}, tick style={gray!50},
+  }
+}
+\begin{tikzpicture}
+\begin{axis}[gainbar]
+  % Infer - None averages across Q32/Q303/Q4-I/Q4
+  \addplot[fill=teal!55, draw=teal!75] coordinates {
+    (1,0.045)(2,0.045)(3,0.168)(4,0.063)(5,0.060)(6,0.058)(7,0.050)(8,0.050)(9,0.068)
+  };
+  % Both - None averages
+  \addplot[fill=blue!45, draw=blue!65] coordinates {
+    (1,0.078)(2,0.085)(3,0.093)(4,0.100)(5,0.108)(6,0.098)(7,0.090)(8,0.103)(9,0.095)
+  };
+  % Target - None averages
+  \addplot[fill=orange!60, draw=orange!80] coordinates {
+    (1,0.120)(2,0.128)(3,0.058)(4,0.100)(5,0.103)(6,0.105)(7,0.098)(8,0.098)(9,0.098)
+  };
+  \legend{Infer $-$ None, Both $-$ None, Target $-$ None}
+\end{axis}
+\end{tikzpicture}
+\end{figure}

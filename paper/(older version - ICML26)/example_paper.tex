@@ -1,0 +1,986 @@
+%%%%%%%% ICML 2026 FULL PAPER %%%%%%%%%%%%%%%%%
+
+\documentclass{article}
+
+\usepackage{icml2026}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+
+% \usepackage[table]{xcolor}
+% \usepackage{pgf} % or \usepackage{tikz}
+% % \usepackage{booktabs}  % if you use \toprule etc.
+
+% % Heat cell: value in [min,max] -> blue intensity in [15,85]
+% \newcommand{\heat}[3]{%
+%   \pgfmathparse{(#1-#2)/(#3-#2)}%
+%   \pgfmathparse{max(0,min(1,\pgfmathresult))}%
+%   \pgfmathtruncatemacro{\pct}{round(15 + 70*\pgfmathresult)}%
+%   \edef\heatcol{brown!\pct}%
+%   \expandafter\cellcolor\expandafter{\heatcol}{#1}%
+% }
+
+\usepackage[table]{xcolor}
+\usepackage{xfp}
+
+% Heat cell: value in [min,max] -> blue intensity in [15,85] (integer, clamped)
+\newcommand{\heat}[3]{%
+  \edef\pct{\fpeval{round(15 + 70*max(0,min(1,(#1-#2)/((#3-#2)+1e-9))))}}%
+  \edef\heatcol{brown!\pct}%
+  \expandafter\cellcolor\expandafter{\heatcol}{#1}%
+}
+
+\lstdefinestyle{paper-code}{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{black!15},
+  numbers=left,
+  numberstyle=\tiny\color{black!50},
+  xleftmargin=2em,
+  framexleftmargin=1.5em,
+  showstringspaces=false,
+  tabsize=2
+}
+
+\usepackage[most]{tcolorbox}
+\tcbset{
+  colback=black!3,
+  colframe=black!20,
+  boxrule=0.4pt,
+  arc=2pt,
+  left=4pt,
+  right=4pt,
+  top=4pt,
+  bottom=4pt,
+}
+
+% A simple YAML "language" (good enough for most configs)
+\lstdefinelanguage{yaml}{
+  sensitive=true,
+  morecomment=[l]{\#},
+  morestring=[b]",
+  morestring=[b]',
+  alsoletter={-},
+  keywords={true,false,null,y,n,yes,no,on,off}
+}
+\icmltitlerunning{Reverse Engineering Scientific Trajectories}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Reverse Engineering Scientific Trajectories: Unexpected Outcomes in Targeted vs. Open Model Generations}
+
+% \begin{icmlauthorlist}
+%   \icmlauthor{Anonymous Author(s)}{}
+% \end{icmlauthorlist}
+
+\icmlkeywords{Scientific Discovery, Language Models, Dataset Construction, Evaluation}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{James Mooney}{yyy}
+    \icmlauthor{Zae Myung}{yyy}
+    \icmlauthor{Dongyeop Kang}{yyy}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{yyy}{Department of Computer Science, University of Minnesota, Minneapolis, USA}
+
+  \icmlcorrespondingauthor{James Mooney}{moone174@umn.edu}
+
+  % You may provide any keywords that you find helpful for describing your
+  % paper; these are used to populate the "keywords" metadata in the PDF but
+  % will not be shown in the document
+  \icmlkeywords{Scientific Reasoning, Language Models}
+
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+% ================= ABSTRACT =================
+\begin{abstract}
+Scientific progress involves a persistent tension between exploratory research, which seeks novel directions, and targeted research, which aims to precisely reconstruct and extend established ideas. While large language models (LLMs) are often assumed to favor exploration when trained for open-ended generation, their capacity for procedurally grounded \emph{research trajectories}—reasoning about how scientific ideas emerge from cited literature—remains poorly understood and weakly evaluated. We frame research as a spectrum of citation-conditioned scientific sensemaking and introduce a dataset of approximately 100K research trajectories derived from computer science papers, generated under two modes: \emph{targeted reconstruction} of an existing research trajectory and \emph{inferred construction} of plausible future directions. Using a large LLM as a teacher, we fine-tune smaller models to predict research plans from cited-paper context alone and evaluate them according to the novelty and diversity of their generations. Contrary to conventional assumptions, we find that models trained on targeted, highly constrained research trajectories consistently produce more diverse and novel outputs—relative to both cited papers and original works—than models trained explicitly for exploratory planning, a pattern that holds across model families, training regimes, and evaluation settings.
+
+\end{abstract}
+
+% ================= INTRO =================
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=.8\textwidth, trim=40 90 40 100, clip]{imgs/novelty_axis.pdf}
+  \caption{
+  Conceptual spectrum of research trajectories.
+  \textbf{Left:} Open-ended, exploratory research planning aimed at generating novel directions under minimal constraints.
+  \textbf{Center:} The observed citation structure of a target paper, representing the only information available to the model.
+  \textbf{Right:} Targeted, citation-conditioned research planning, where the goal is to reconstruct the research trajectory that led to the original work without access to the paper itself.
+  }
+  \label{fig:novelty_axis}
+\end{figure*}
+
+
+
+
+\section{Introduction}
+
+Scientific novelty is often treated as an output: new hypotheses, new methods, new results. In practice it is produced by a \emph{procedure}. Researchers traverse a constrained space of prior work, reconcile partially compatible ideas, and make a sequence of commitments (problem framing, assumptions, representations, evaluation criteria) that transform existing ingredients into something that did not previously exist. If we want to understand and eventually build reliable AI systems that assist or emulate scientific work, we need to study that procedure directly. The goal is not only to produce plausible research output, but to recover the stepwise logic by which novelty is constructed from evidence.
+
+A natural trace of this procedure is the citation neighborhood of a paper. Citations are not just metadata; they are a compact, human-authored record of intellectual dependencies and design choices. They capture which methods were adopted, which limitations were inherited, which adjacent ideas were considered relevant, and which empirical or conceptual gaps remained open. This observation motivates a reverse-engineering lens on scientific work: \emph{given only the cited literature, can we infer the research trajectory that produced the contribution?} More broadly, can models learn a transferable representation of how researchers make progress that is grounded in the same evidence researchers actually used?
+
+Recent progress in large language models (LLMs) has expanded what we can automate, including summarization, retrieval-augmented synthesis, tool-using agents, and end-to-end report generation. Yet current evaluations typically bundle many skills (search, ranking, synthesis, formatting, attribution, tool execution) into a single score. This makes it difficult to determine whether models have learned \emph{procedural sensemaking} or are producing fluent narratives that satisfy surface-level rubrics. This distinction matters. Scientific planning is precisely where coherent and novel-sounding text can be procedurally unmoored from the literature. A controlled setting that isolates planning from execution, and grounding from mere eloquence, is therefore essential if we want to characterize and improve the mechanisms that generate novelty.
+
+We propose \textbf{citation-conditioned research trajectories} as that controlled primitive. We frame research trajectories as a spectrum (Figure~\ref{fig:novelty_axis}) defined by how strongly generation is constrained by known outcomes. At one end is \emph{open-ended exploration}, which proposes plausible new directions grounded in a citation set. At the other end is \emph{targeted reconstruction}, which infers a trajectory that plausibly led from the cited works to a specific paper, without access to the paper itself at test time. Both settings require grounding in the same evidence, namely the cited neighborhood, but they differ in how supervision shapes the procedural scaffold. Exploration emphasizes breadth of possible futures, while reconstruction emphasizes accountable, stepwise commitments consistent with a real outcome.
+
+To study this spectrum at scale, we introduce a dataset of approximately \textbf{100K} citation-conditioned research trajectories derived from S2ORC \cite{s2orc}. Each example begins with a target paper's citation neighborhood and is paired with a structured trajectory generated under one of two modes. In \textbf{targeted reconstruction}, a teacher model is additionally given the target paper summary during data generation and is instructed to reconstruct a plausible research process that leads to the paper. In \textbf{inferred planning}, the teacher is given only the cited-paper summaries and must propose credible next directions grounded in the neighborhood. Importantly, when we train student models, the target paper and all summaries are withheld from the model input. Students must learn to generate trajectories from cited-paper context alone. This makes the task a direct probe of whether a model can internalize a research procedure rather than memorize a particular paper's content.
+
+We distill these trajectories from a large teacher model into smaller open models via supervised fine-tuning, producing models specialized for inferred planning, targeted reconstruction, or both. This setup lets us ask a concrete question about scientific novelty. Does removing constraints, by explicitly training for exploration, increase novelty and diversity? Or can tighter procedural supervision produce broader exploration by preventing template-like generations?
+
+Our experiments reveal a consistent and counterintuitive result. Models trained on the more constrained targeted-reconstruction trajectories generate outputs that are more novel and more diverse than models trained explicitly for inferred exploration. Across model families and evaluation settings, targeted-supervised models diverge more from both the cited literature and the original target papers, and they exhibit lower within-input self-similarity across repeated samples. This indicates a richer set of distinct procedural decompositions rather than minor paraphrases. These findings suggest that, in literature-grounded planning, constraints can function less as a creativity limiter and more as a procedural regularizer. Learning an accountable scaffold (stages, checkpoints, decision criteria, and failure modes) can expand the space of coherent trajectories a model can instantiate.
+
+\paragraph{Contributions.}
+Our contributions are:
+\begin{itemize}
+  \item \textbf{A reverse-engineering framing of scientific procedure:} we operationalize research as citation-conditioned trajectory generation, making how novelty is produced measurable under controlled information constraints.
+  \item \textbf{A large-scale dataset:} we construct $\sim$100K citation-conditioned research trajectories spanning inferred (forward) and targeted (reconstructive) modes derived from S2ORC \cite{s2orc}.
+  \item \textbf{A distillation study of procedural sensemaking:} we transfer teacher-generated trajectories into smaller models that must plan using cited-paper context alone, enabling controlled comparisons across supervision regimes.
+  \item \textbf{An evaluation suite for grounded novelty:} we measure (i) similarity to cited works, (ii) similarity to the original target paper, (iii) human judgments of structural similarity, and (iv) diversity across multiple sampled trajectories.
+\end{itemize}
+
+Taken together, our results support a broader hypothesis. Scientific novelty is often a consequence of structured commitments under evidence, and training signals that emphasize accountable reconstruction can yield more meaningful, controllable novelty than objectives that merely encourage open-ended ideation.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.8\textwidth,  trim=40 90 40 80,
+  clip]{imgs/research_proficiency_axis.pdf}
+  \caption{
+  Progression of scientific sensemaking and its connection to our research trajectory distillation pipeline.
+  \textbf{Left:} Concept-level understanding, represented by isolated papers learned in abstraction; in our pipeline this corresponds to generating concise paper summaries.
+  \textbf{Center:} Trajectory-level reasoning over citation structure, where summaries of cited works are integrated to produce research trajectories; we instantiate two modes using a large LLM: \emph{targeted} trajectories that reconstruct the original trajectory when the target paper is provided as context, and \emph{inferred} trajectories that propose plausible new trajectories without access to the target paper.
+  \textbf{Right:} Procedural sensemaking, where models internalize the research procedure itself; we distill this capability via supervised fine-tuning to predict targeted or inferred research trajectories from cited-paper context alone.
+  }
+  \label{fig:research_proficiency_axis}
+\end{figure*}
+
+% ================= RELATED WORK =================
+\section{Related Work}
+
+Our work sits at the intersection of (i) agentic systems for scientific research, (ii) procedural sensemaking over the literature, and (iii) the long-standing tension between creative exploration and evidentiary grounding. Rather than building yet another end-to-end ``deep research'' agent, we ask a more focused question: can we \emph{learn and evaluate the research procedure itself} when supervision comes from the citation graph, i.e., from the set of works an author actually used to build a result? This framing aligns with our core premise that citation-conditioned trajectories provides a computational lens on scientific creativity, while remaining auditable through explicit grounding constraints.
+
+\subsection{Research Agents}
+Recent progress has pushed beyond static QA toward \emph{research agents} that plan, retrieve, and synthesize over long horizons. A prominent line of work focuses on training web-enabled ``deep research'' systems for end-to-end report generation. \textsc{Tongyi DeepResearch} \citep{tongyi_deepresearch_2025} proposes an end-to-end recipe using agentic data/trajectory generation and reinforcement learning to improve long-horizon information seeking and synthesis. \textsc{DR Tulu} \citep{dr_tulu_2025} similarly provides an open recipe for long-form deep research agents, emphasizing reinforcement learning with evolving rubrics that adapt as the agent's outputs become more complex. Complementing training-centric approaches, \textsc{TTD-DR} \citep{ttd_dr_2025} reframes report writing as iterative refinement, repeatedly revising drafts with retrieval to improve coherence and reduce omission. While these systems are evaluated on end-to-end report quality under tool use, they can behave as ``black-box autonomy'': it is often unclear \emph{which part} of the research loop (planning, search, synthesis, attribution) is improving and why.
+
+A second thread aims for \emph{autonomous scientific innovation} that automates more of the discovery pipeline. \citet{ai_researcher_2025} proposes \textsc{AI-Researcher} that orchestrates literature review, ideation, implementation, and writing, paired with an evaluation benchmark for autonomous research ability. Google's \textsc{AI co-scientist} \citep{ai_coscientist_arxiv_2025} proposes a multi-agent system to generate hypotheses and research proposals aligned with scientist objectives. Beyond hypothesis generation, an \textsc{AI system for empirical software} \citep{empirical_software_2025} uses LLMs plus tree search to iteratively improve empirical code against objective metrics, aiming to reach expert-level scientific software across domains. In systems research, \textsc{Barbarians at the Gate} \citep{barbarians_gate_2025} argues that domains with strong verifiers (e.g., performance tests) are particularly amenable to closed-loop AI optimization. These works highlight a common theme: autonomy becomes more reliable when paired with \emph{verifiable structure} (tests, rubrics, benchmarks, or other hard constraints).
+
+A complementary direction turns scientific artifacts into interactive systems. \textsc{Paper2Agent} \citep{paper2agent_2025} converts papers (and their code) into interactive agents by constructing tool interfaces and iteratively generating tests to increase reliability. Related tooling such as \\textsc{Paper2Slide} \citep{paper2slide_openreview_2025} automates slide generation from papers, reflecting growing interest in transforming static publications into navigable, reusable representations. \textsc{Towards an AI-Augmented Textbook} \citep{ai_augmented_textbook_2025} explores re-representing content to support learning while preserving integrity. Across these efforts, the literature is treated as an interface (tool, agent, deck, or textbook). Our contribution is orthogonal: we treat the literature as \emph{supervision} for the research \emph{procedure}, isolating planning as a first-class capability grounded solely in a paper's citation neighborhood.
+
+\subsection{Sensemaking procedures}
+Scientific progress relies on \emph{sensemaking}: integrating prior work, tracing methodological lineage, identifying gaps, and producing actionable next steps. Benchmarks increasingly attempt to measure these abilities in realistic settings. \textsc{LiveResearchBench} evaluates user-centric tasks in the wild and uses rubric-style evaluation targeting coverage and citation quality \cite{liveresearchbench_2025}. \textsc{DeepScholar-Bench} similarly targets long-form generative research synthesis and emphasizes how difficult it is to jointly achieve high nugget coverage and precise citation attribution \cite{deepscholarbench_2025}. Broader suites such as \textsc{AstaBench} evaluate research-agent competence across literature understanding, tools, and end-to-end workflows \cite{astabench_2025}. These efforts have been valuable for standardizing evaluation, but they typically entangle multiple skills (retrieval, ranking, synthesis, formatting, tool execution), making it hard to pinpoint whether a model is improving at \emph{procedural sensemaking} per se.
+
+Our paper factors sensemaking into a controllable primitive: given only a paper's cited works, can a model generate a coherent research trajectory that (i) plausibly reconstructs how those citations lead to the target work, or (ii) proposes grounded, logically connected forward directions? This design is motivated by our observation that many AI-for-science systems lack controlled supervision and explicit grounding in citation structure, even though citations encode a human-authored trace of how ideas were assembled. 
+
+Finally, recent analyses of agent performance suggest that \emph{ideation diversity} is a key driver of success. For example, work on MLE-bench trajectories finds that broader initial exploration correlates with stronger downstream outcomes \cite{good_research_agent_2025,mle_bench_2024}. Our formulation connects naturally: citation-conditioned generation provides a principled way to elicit diverse trajectories while keeping them anchored to real literature traces.
+
+\subsection{Creativity vs.\ grounding}
+A central tension in AI-assisted research is balancing \emph{creativity} (novel exploration) with \emph{grounding} (faithful reasoning supported by evidence). Systems such as the AI co-scientist explicitly aim to generate novel hypotheses while grounding them in prior evidence and user constraints \cite{ai_coscientist_arxiv_2025}. Test-time and search-time scaling methods further complicate this tradeoff: compute-optimal test-time scaling suggests that additional inference-time computation can allow smaller models to outperform larger static ones on complex tasks \cite{compute_optimal_tts_2025}, while \textsc{ThetaEvolve} proposes test-time learning to evolve strategies on open problems \cite{thetaevolve_2025}. These results imply that novelty can emerge from structured exploration loops, but only when coupled to strong selection signals (verifiers, rewards, rubrics).
+
+At the same time, unchecked creativity carries risks. \citet{human_creativity_llms_2024} reports that LLM assistance can boost assisted-task performance but may reduce subsequent unassisted creativity, raising concerns about homogenization and over-reliance. In scientific discovery evaluation, \citet{eval_llm_science_2025} highlights a ``plausibility trap,'' where fluent hypotheses mask weak experimental logic. These observations motivate evaluation setups that reward novelty \emph{and} penalize unsupported leaps.
+
+Our work operationalizes this balance by making creativity \emph{constrained and auditable}: the model must generate procedurally meaningful trajectories whose steps are justified by (and attributable to) the provided citation neighborhood, rather than unconstrained speculation. 
+
+% Hit the following sections:
+% \begin{itemize}
+%     \item Research Agents
+%     \item Sensemaking procedures
+%     \item Creativity vs Grounding 
+% \end{itemize}
+
+
+% Make use of some among the following papers:
+% \begin{itemize}
+%     \item Evaluating Large Language Models in Scientific Discovery
+%     \item Tongyi DeepResearch: A New Era of Open-Source AI Researchers
+%     \item Paper2Agent: Reimagining Research Papers As Interactive and Reliable AI Agents
+%     \item An AI system to help scientists write expert-level empirical software
+%     \item Accelerating scientific breakthroughs with an AI co-scientist
+%     \item Towards an AI augmented textbook
+%     \item Deep Researcher with Test-Time Diffusion
+%     \item Barbarians at the Gate: How AI is Upending Systems Research
+%     \item Paper2Slides
+%     \item AI-Researcher: Autonomous Scientific Innovation
+%     \item ThetaEvolve: Test-time Learning on Open Problems
+%     \item DR Tulu: An open, end-to-end training recipe for long-form deep research
+%     \item early science acceleration experiments with gpt-5
+%     \item DeepScholar-Bench Leaderboard
+%     \item Human Creativity in the Age of LLMs
+%     \item LiveResearchBench: A Live Benchmark for User-Centric Deep Research in the Wild
+%     \item Can 1B LLM Surpass 405B LLM? Rethinking Compute-Optimal Test-Time Scaling
+%     \item Evaluating Large Language Models in Scientific Discovery
+%     \item What does it take to be a good AI research Agent?
+%     \item AstaBench + other research agent related benchmarks
+
+% \end{itemize}
+
+% ================= DATASET =================
+\section{Research Trajectory Generation}
+\label{sec:dataset-construction}
+
+\subsection{Corpus and Citation Neighborhood Extraction}
+
+We construct our dataset using Semantic Scholar Open Research Corpus (S2ORC) \cite{s2orc}. S2ORC provides an extensive citation graph and annotated sections such as abstracts, figures, and inline citations, enabling both fine-grained scientific text mining and citation analysis tasks. This makes it particularly suitable for research  tasks that require grounding in citation structure. 
+
+Given a target paper in S2ORC, we extract its set of cited works and use this as the sole informational basis for generating citation-conditioned research trajectories. 
+
+\begin{table}[t]
+\caption{Dataset statistics.}
+\label{tab:dataset}
+\centering
+\begin{tabular}{l r}
+\toprule
+Statistic & Value \\
+\midrule
+Total research trajectories &  99,183\\
+Target trajectories &  49,563\\
+Inferred trajectories &  49,620 \\
+Domains (main split) & Computer Science \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+    \centering
+
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{imgs/tsne_pairwise_distance.png}
+        \vspace{0.5em}
+        \small
+        \textbf{(Left)} t-SNE projection of embeddings from repeated generations of Qwen3-30B-A3B-Instruct-2507 under identical citation-conditioned input.
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{imgs/pairwise_distances.png}
+        \vspace{0.5em}
+        \small
+        \textbf{(Right)} Distribution of pairwise embedding distances corresponding to the generations visualized on the left, quantifying dispersion across samples.
+    \end{minipage}
+
+    \caption{
+    Geometric analysis of diversity across repeated generations. 
+    \textbf{Left:} Two-dimensional t-SNE visualization of sentence-level embeddings 
+    derived from multiple sampled research trajectories generated by 
+    Qwen3-30B-A3B-Instruct-2507 under the same citation neighborhood. 
+    \textbf{Right:} Distribution of pairwise embedding distances between those 
+    generations, illustrating the spread and structural separation of outputs 
+    in representation space.
+    }
+    \label{fig:tsne_pairwise}
+\end{figure*}
+
+\subsection{Two-Stage Generation Pipeline}
+
+The dataset is constructed via a two-stage pipeline approximately corresponding to the left and middle panels of Figure \ref{fig:research_proficiency_axis}, respectively. Qwen/Qwen3-235B-A22B-Instruct-2507 \cite{yang2025qwen3technicalreport} is used as the generating model for both of the below pipeline stages.
+
+\paragraph{Stage 1: Paper Summarization}
+Each paper in the citation neighborhood is summarized individually.
+Summaries are designed to preserve core contributions, methods, and findings while remaining compact enough for aggregation.
+These summaries are used \emph{only} during dataset construction and are never exposed to models during training or evaluation (see Appendix \ref{app:pipeline} for more details on the process used to generate summaries).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{imgs/side_by_side_comp.png}
+  \caption{Side-by-side excerpt illustrating the contrast between inferred (left) and target (right) ideation. The inferred trajectory frames a hypothesized high-level contribution (compositional semantic parsing for semi-structured tables using QA supervision), while the target trajectory reconstructs a paper-aligned pipeline starting from Data Curation \& Preprocessing, with explicit artifacts (answers + gold logical forms) and ``meta rationale'' claim-tracing.}
+  \label{fig:side_by_side}
+\end{figure*}
+
+
+\paragraph{Stage 2: Research Trajectory Generation}
+Using the summaries of cited papers, structured research trajectories are created under two settings:
+
+\begin{itemize}
+    \item \textbf{Target Research Trajectories}: In addition to the summaries of the cited works, the model is also given the summary of the target paper and instructed to reconstruct the plausible research process that led from the cited works to the target paper.
+    \item \textbf{Inferred Research Trajectories}: The model is given only the cited paper summaries and instructed to propose plausible next research directions grounded in the citation set.
+\end{itemize}
+
+
+
+In both cases, strong formatting constraints are applied to encourage markdown-style outputs with sections corresponding to a researcher’s thought process (e.g., motivation, hypotheses, methods, evaluation, risks).
+
+The process of scientific discovery is inherently a sensemaking procedure: researchers synthesize diverse bodies of work, identify gaps or unresolved tensions, and construct procedural knowledge to advance understanding. Our dataset construction explicitly operationalizes this sensemaking process by using citation neighborhoods as input and generating trajectories that either reconstruct past reasoning (target trajectories) or hypothesize future trajectories (inferred trajectories).
+
+The total number of generations produced is given in Table \ref{tab:dataset}.
+
+
+
+
+
+
+% ================= TRAINING =================
+\section{Supervised Fine-Tuning}
+The supervised fine-tuning step may then be considered analogous to the right-most panel of Figure \ref{fig:research_proficiency_axis}. Our goal is to endow a smaller model with the capacity to generate novel research ideas by leveraging an internalized understanding of research trajectories acquired during the fine-tuning process.. However, unlike actual researchers developing entirely new ideas, we keep these constrained to existing papers in order for us to produce our later evaluation.
+
+\subsection{Training Setup}
+We perform supervised fine-tuning (SFT) on a diverse set of models spanning architectures and scales, including Qwen3 \cite{yang2025qwen3technicalreport}, Gemma-3 \cite{gemmateam2025gemma3technicalreport}, and GPT-OSS families \cite{openai2025gptoss120bgptoss20bmodel}.
+For each training example, the input consists of:
+(i) the raw text of cited papers , and
+(ii) a brief instruction describing the required trajectory type (target or inferred). The output, which we use for prediction, is then the research trajectory. It is important to note that, in our setup, we do not use the entirety of the cited papers, but only a truncated portion of the text. The reasons for, and more detailed method of, this are described in greater detail in Appendix \ref{app:sft}. 
+
+Crucially, the target paper and all summaries are excluded from training inputs, forcing models to rely solely on the cited literature.
+
+\subsection{Varying the Research Trajectory Type}
+For each model we consider (Qwen3, gpt-oss20b, etc.), we train three different variants:
+
+\begin{enumerate}
+    \item One model trained on only the ~10K `Inferred' research trajectories.
+    \item One model trained on only the ~10K `Target' research trajectories.
+    \item One model trained on all ~20K research trajectories.
+\end{enumerate}
+
+We also consider, for some families, the models before they have been trained to better ground our results.
+
+
+
+
+
+
+% ================= EVAL =================
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=.8\textwidth, trim=0 0 0 30, clip]{imgs/qwen_violin_panels.pdf}
+    \caption{
+    Manual Annotations for Qwen3-30B-A3B-Instruct-2507 from Section 5.2. We demonstrate that, even in the case of manual annotations, the same pattern is still found - models trained with Target research trajectories demonstrate less similarity to the cited material or the original paper than other models.
+    }
+    \label{fig:qwen_violin_panels}
+\end{figure*}
+\section{Evaluation Framework}
+
+We organize our evaluation into three complementary components:
+(a) Automatic measures of similarity between generated research trajectories and both their cited works and corresponding target papers.
+(b) Human annotations assessing the similarity of generated research plans to cited works and corresponding target papers.
+(c) Output diversity across multiple research trajectories generated from the same citation neighborhood.
+
+The main aim of these evaluations is to determine what impact training on `Inferred' research trajectories has when compared to training on 'Target' research trajectories. It is widely accepted that more targeted approaches to research lead to more limitations on the outputs - limiting the novelty of outputs as well as diversity by chaining them too strongly to a set of priors. We seek to challenge these assumptions with the following setup.
+
+
+In all future sections, let $P^{(T)}$ denote the teacher research trajectory and $P^{(S)}$ the student research trajectory for the same citation neighborhood and trajectory type. We also present a broader set of evaluations on external benchmarks and Citation statistics in Appendices \ref{app:cite-stat} and \ref{app:sgpqa}.
+
+
+
+
+
+\subsection{Automatic Similarity Measures}
+
+Successfully generating these trajectories requires a balance between faithfulness to existing work and the introduction of new ideas. Excessive similarity to prior text indicates rote summarization, while excessive divergence risks hallucination. We evaluate this tradeoff using complementary distance- and judgment-based measures.
+
+\paragraph{Nearest-Neighbor Similarity to Cited Works}
+To measure proximity to the cited literature, we compute \emph{Sentence-level Nearest-Neighbor Similarity (SNS)}. Each sentence is embedded using a sentence transformer \texttt{all-MiniLM-L6-v2} \cite{minillm}, and pairwise cosine similarities are computed between sentences in the student trajectory $P^{(S)}$ and sentences from the cited papers $C$.
+
+\textbf{Precision} measures how much of the generated content is supported by the cited literature. For each sentence $s_i \in P^{(S)}$, we compute its maximum similarity to any cited sentence and average across all generated sentences:
+\[
+\text{Precision} = \frac{1}{|P^{(S)}|} \sum_{s_i \in P^{(S)}} \max_{t_j \in C} \cos(s_i, t_j)
+\]
+
+\textbf{Recall} measures how well the generation covers the cited content. For each cited sentence $t_j \in C$, we compute its maximum similarity to any generated sentence and average:
+\[
+\text{Recall} = \frac{1}{|C|} \sum_{t_j \in C} \max_{s_i \in P^{(S)}} \cos(t_j, s_i)
+\]
+
+We report the harmonic mean (F1) of these scores. Higher precision indicates stronger reliance on cited literature, while higher recall indicates broader coverage of cited content.
+
+
+\paragraph{Nearest-Neighbor Similarity to the Original Paper}
+To measure faithfulness to the original research trajectory, we compute \emph{Sentence-level Nearest-Neighbor Similarity (SNS)} between sentences in the student trajectory $P^{(S)}$ and sentences from the target paper $T$.
+
+\textbf{Precision} and \textbf{recall} are defined as:
+\[
+\text{Precision} = \frac{1}{|P^{(S)}|} \sum_{s_i \in P^{(S)}} \max_{t_j \in T} \cos(s_i, t_j)
+\]
+\[
+\text{Recall} = \frac{1}{|T|} \sum_{t_j \in T} \max_{s_i \in P^{(S)}} \cos(t_j, s_i)
+\]
+
+Higher precision indicates that the generated trajectory aligns closely with the original paper’s reasoning and methodology, while higher recall indicates broader coverage of the paper’s content. We report the harmonic mean (F1) of these scores.
+
+
+\subsection{Manual Annotation}
+For manual annotation, a total of 600 research trajectory (300 target and 300 inferred) were reviewed by one of the members of our team at random. For each research trajectory, two annotations were made
+
+(1) On a scale of 1 to 5, how similar is the research trajectory to the original paper?
+
+(2) On a scale of 1 to 5, how similar is the research trajectory to the cited works? Please examine several of the cited works and examine them in the aggregate before coming to your conclusion.
+
+The purpose of this evaluation is to serve as a check on the automatic evaluations of the previous section. Beyond simple pattern matching at the sentence level, we determine whether the same similarity or dissimilarity patterns exist at a more structural level.
+
+
+\subsection{Diverse Generations}
+  
+To measure diversity across multiple generations from the same input, we compute
+\emph{Mean Pairwise Sentence-level Similarity} (MPSS). We adapt BERTScore \cite{bertscore} to the sentence level using Sentence-BERT embeddings \cite{sentencebert}, computing pairwise F1 similarity between multiple generations to measure output consistency.
+
+Given an input prompt, we generate $N=5$ independent samples
+$\{S_1, \ldots, S_N\}$ using temperature sampling with $T=0.7$.
+Each sample $S_i$ is segmented into sentences, yielding a set of sentence
+embeddings
+\[
+\mathbf{E}_i = \{ e^{(i)}_1, \ldots, e^{(i)}_{|S_i|} \},
+\]
+computed using a pretrained sentence encoder \cite{minillm}.
+
+For a pair of samples $(S_i, S_j)$, we compute the sentence-level
+nearest-neighbor precision and recall:
+\begin{align}
+\text{Precision}_{i \to j}
+&= \frac{1}{|S_i|}
+\sum_{e \in \mathbf{E}_i}
+\max_{e' \in \mathbf{E}_j}
+\cos(e, e'), \\
+\text{Recall}_{i \to j}
+&= \frac{1}{|S_j|}
+\sum_{e' \in \mathbf{E}_j}
+\max_{e \in \mathbf{E}_i}
+\cos(e, e').
+\end{align}
+
+These are combined into an F1 sentence nearest-neighbor similarity:
+\[
+\text{F1-SNS}(S_i, S_j)
+=
+\frac{
+2 \cdot \text{Precision}_{i \to j} \cdot \text{Recall}_{i \to j}
+}{
+\text{Precision}_{i \to j} + \text{Recall}_{i \to j}
+}.
+\]
+
+The mean pairwise similarity for a single input is then defined as
+\[
+\text{MPSS}
+=
+\frac{1}{\binom{N}{2}}
+\sum_{1 \le i < j \le N}
+\text{F1-SNS}(S_i, S_j).
+\]
+
+We report MPSS averaged across all evaluation inputs.
+Higher values indicate more consistent (deterministic) outputs,
+while lower values indicate greater diversity across samples.
+
+
+
+% ================= RESULTS ================
+
+
+
+
+
+% In preamble (if not already present)
+% \usepackage{graphicx}
+% \usepackage{multirow}
+% \usepackage{booktabs}
+
+
+
+
+
+
+
+
+% ============= ============= =============
+\begin{table}[t]
+\caption{Mean pairwise similarity by supervision condition. Lowest value in each row is bolded. Top: Infer evaluation. Bottom: Target evaluation.}
+\label{tab:pairwise_sim_by_condition}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.1}
+
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\multicolumn{5}{c}{\textbf{Infer Evaluation}} \\
+\midrule
+\textbf{Model} & \textbf{None} & \textbf{Infer} & \textbf{Target} & \textbf{Both} \\
+\midrule
+Qwen4B & -- & 0.6454 & \textbf{0.5485} & 0.6291 \\
+Qwen3-4B-Inst.-2507 & 0.6201 & 0.5939 & \textbf{0.5396} & 0.6005 \\
+Qwen32B & -- & 0.6434 & \textbf{0.5537} & 0.6402 \\
+Qwen3-30B-A3B-Inst.-2507 & 0.6114 & 0.5939 & \textbf{0.5379} & 0.5991 \\
+\midrule
+\multicolumn{5}{c}{\textbf{Target Evaluation}} \\
+\midrule
+\textbf{Model} & \textbf{None} & \textbf{Infer} & \textbf{Target} & \textbf{Both} \\
+\midrule
+Qwen3-4B & -- & 0.6528 & \textbf{0.5584} & 0.5698 \\
+Qwen3-4B-Inst.-2507 & 0.6136 & 0.6024 & \textbf{0.5232} & 0.5418 \\
+Qwen3-32B & -- & 0.6563 & \textbf{0.5542} & 0.5698 \\
+Qwen3-30B-A3B-Inst.-2507 & 0.5874 & 0.6002 & 0.5377 & \textbf{0.5342} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% \begin{table*}[t]
+% \caption{Mean pairwise similarity by supervision condition. Lowest value in each row is bolded. Top: Infer evaluation. Bottom: Target evaluation.}
+% \label{tab:pairwise_sim_by_condition}
+% \centering
+
+% \textbf{Infer Evaluation}
+% \vspace{0.5em}
+
+% \begin{tabular}{lcccc}
+% \toprule
+% Model & None & Infer & Target & Both \\
+% \midrule
+% Qwen4B &
+% -- &
+% 0.6454 &
+% \textbf{0.5485} &
+% 0.6291 \\
+
+% Qwen3-4B-Instruct-2507 &
+% 0.6201 &
+% 0.5939 &
+% \textbf{0.5396} &
+% 0.6005 \\
+
+% Qwen32B &
+% -- &
+% 0.6434 &
+% \textbf{0.5537} &
+% 0.6402 \\
+
+% Qwen3-30B-A3B-Instruct-2507 &
+% 0.6114 &
+% 0.5939 &
+% \textbf{0.5379} &
+% 0.5991 \\
+% \bottomrule
+% \end{tabular}
+
+% \vspace{1.2em}
+
+% \textbf{Target Evaluation}
+% \vspace{0.5em}
+
+% \begin{tabular}{lcccc}
+% \toprule
+% Model & None & Infer & Target & Both \\
+% \midrule
+% Qwen4B &
+% -- &
+% 0.6528 &
+% \textbf{0.5584} &
+% 0.5698 \\
+
+% Qwen3-4B-Instruct-2507 &
+% 0.6136 &
+% 0.6024 &
+% \textbf{0.5232} &
+% 0.5418 \\
+
+% Qwen32B &
+% -- &
+% 0.6563 &
+% \textbf{0.5542} &
+% 0.5698 \\
+
+% Qwen3-30B-A3B-Instruct-2507 &
+% 0.5874 &
+% 0.6002 &
+% 0.5377 &
+% \textbf{0.5342} \\
+% \bottomrule
+% \end{tabular}
+
+% \end{table*}
+
+
+
+% ================= HUMAN =================
+
+\section{Discussion}
+\subsection{Target Model Dis-Similarity}
+Table~\ref{tab:sns_f1_conditions_compact_rot} and Figure \ref{fig:qwen_violin_panels}  demonstrate that the target model diverges more strongly from the cited works and original paper than any other among the untrained, inferred-trained, and both-trained models.
+
+In Table~\ref{tab:sns_f1_conditions_compact_rot}, we see that there is \emph{no} other model outside of the ``Target'' model which has less similarity to the cited works or the original paper. 
+
+Likewise, Figure \ref{fig:qwen_violin_panels} demonstrates that a similar pattern holds over manual annotation. In this case, we see that Target again consistently has the lowest similarity among any set of four models.
+
+These responses is robust across model families, model sizes, and even whether inference is performed on infer or target research trajectories. Moreover, it is robust across more granular automatic evaluations at the sentence level and higher-level evaluations from manual annotation.
+
+
+\subsection{Target Models Diversity}
+In addition to greater divergence from the cited works and original paper, target models also produce research trajectories which are more distinct from one another, as evidenced by Table~\ref{tab:pairwise_sim_by_condition}. Across both evaluation settings, the \textsc{Target} condition typically achieves the lowest mean pairwise similarity among multiple generations for the same input (i.e., lowest MPSS), indicating a broader set of non-redundant trajectories rather than small stylistic perturbations of a single template. This pattern is especially clear for the larger backbones, where \textsc{Infer} and \textsc{Both} remain comparatively clustered while \textsc{Target} spreads mass across multiple plausible decompositions.
+
+From this table, we again see that, for almost any given set of four (`None', `Infer', `Target', `Both') models, the Target model consistently has the lowest score among the set. This indicates that the generations of the Target model are not just different from nearby papers, but also different from its own generations.
+
+\subsection{LLM-as-judge Quality}
+We use the Qwen3-235b-a22b-instruct model as a judge to determine rubric scores for generations. In the below groupings - we generate on the infer and target datasets for 'None' and 'Both' models, while restricting to only infer datasets for the 'Infer' model and target dataset for the 'Target' model. The results are represented in \ref{tab:trajectory_eval}.
+
+
+\begin{table*}[t]
+\centering
+\caption{Evaluation Scores across target values using LLM-as-judge.}
+\label{tab:trajectory_eval_noise}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+
+\begin{tabular}{lccccccccc}
+\toprule
+\textbf{Directory} &
+\textbf{Novelty} &
+\textbf{Significance} &
+\textbf{Grounding} &
+\textbf{Conceptual} &
+\textbf{Methodological} &
+\textbf{Feasibility} &
+\textbf{Sensemaking} &
+\textbf{Clarity} &
+\textbf{Overall} \\
+\midrule
+
+Q4-Both        & 3.5 & 3.2 & 3.4 & 3.7 & 3.1 & 3.3 & 3.4 & 3.4 & 3.6 \\
+Q4-Infer       & 3.1 & 3.1 & 4.1 & 3.1 & 3.2 & 3.0 & 3.1 & 3.5 & 3.1 \\
+Q4-Target      & 3.9 & 3.5 & 3.1 & 3.9 & 3.4 & 3.7 & 3.6 & 3.8 & 3.7 \\
+
+\midrule
+
+Q4-I-Both      & 4.0 & 4.0 & 3.5 & 4.3 & 3.8 & 3.8 & 4.1 & 3.9 & 4.0 \\
+Q4-I-Infer     & 3.6 & 3.8 & 4.2 & 3.8 & 3.9 & 3.5 & 3.8 & 4.0 & 3.6 \\
+Q4-I-None      & 3.6 & 3.2 & 4.1 & 3.6 & 3.3 & 3.5 & 3.3 & 3.7 & 3.5 \\
+Q4-I-Target    & 4.3 & 4.4 & 3.3 & 4.5 & 4.2 & 3.9 & 4.5 & 4.3 & 4.3 \\
+
+\midrule
+
+Q303-I-Both    & 4.6 & 4.4 & 4.3 & 4.5 & 4.5 & 4.1 & 4.5 & 4.7 & 4.3 \\
+Q303-I-Infer   & 4.2 & 4.4 & 4.6 & 4.5 & 4.0 & 4.2 & 4.2 & 4.4 & 4.5 \\
+Q303-I-None    & 4.2 & 3.8 & 4.5 & 4.1 & 4.1 & 3.6 & 4.1 & 4.0 & 4.0 \\
+Q303-I-Target  & 4.8 & \textbf{4.8} & 3.6 & \textbf{5.0} & 4.6 & \textbf{4.6} & \textbf{4.9} & 4.7 & \textbf{4.8} \\
+
+\midrule
+
+Q32-Both       & 4.8 & 4.5 & 4.5 & 4.8 & 4.7 & 4.3 & 4.7 & 4.9 & 4.5 \\
+Q32-Infer      & 4.2 & 4.4 & \textbf{4.7} & 4.6 & 4.2 & 4.4 & 4.2 & 4.6 & 4.4 \\
+Q32-Target     & \textbf{5.0} & \textbf{4.8} & 3.8 & \textbf{5.0} & \textbf{5.0} & \textbf{4.6} & \textbf{4.9} & \textbf{5.0} & 4.6 \\
+
+\bottomrule
+\end{tabular}
+
+\end{table*}
+
+\section{Sensemaking-Guided Planning vs Direct Plan Synthesis}
+
+\subsection{Experimental Setup}
+We constructed four matched repositories for the same research trajectory produced by the Q303-I-Both model. 2 of these repositories are created using a set of original papers from the s2orc dataset as a see, where we then ask the corresponding agent (either claude code or codex) to produce and execute a plan which builds off of the results of those original input papers (in this case, the trajectory is ignored). The other 2 repositories is constructed using an initial seed plan in the form of a target-style trajectory. We then compare the results of these using an LLM-as-judge scoring system over the four repositories.
+
+
+\subsection{Comparison Rubric}
+We scored both repositories on ten dimensions using a 1--5 scale: problem framing clarity, research objective specificity, decision completeness, evaluation discriminability, assumption explicitness, risk awareness, traceability to sources, ideation coherence, implementation drift resistance, and creative breadth. Scores were assigned by inspecting the repository artifacts themselves, especially \texttt{PLAN.md}, 
+\texttt{DECISION\_LOG.md}, \texttt{ASSUMPTIONS.md}, and \texttt{EVALUATION\_PROTOCOL.md} - each requirements we force the models to produce a portion of,
+
+\subsection{Results}
+Figure~\ref{fig:rubric-bar} shows a strong separation between the two conditions on planning precision. The target-conditioned repository scored higher on problem framing, decision completeness, assumption explicitness, evaluation discriminability, ideation coherence, and implementation drift resistance. The direct-synthesis repository scored higher only on creative breadth. In some ways this mimics our earlier results - showing that LLMs
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{imgs/ideation_rubric_bar.pdf}
+    \caption{Rubric scores for the input-only and target-conditioned planning conditions.}
+    \label{fig:rubric-bar}
+\end{figure}
+
+
+% A useful interpretation is that targeted-reconstruction supervision constrains \emph{format and accountability} more than \emph{content}: the prompt enforces an explicit procedural scaffold (stages, decision criteria, artifacts, checkpoints, and meta-rationales), and once that scaffold is internalized there are many valid ways to instantiate it (e.g., which data to prioritize, which ablations to gate on, and which failure modes to mitigate). This shifts variation away from surface-level paraphrase toward \emph{procedural commitments}, yielding higher-entropy yet coherent plans. By contrast, inferred-planning supervision often concentrates novelty at the ``headline hypothesis'' level, which can encourage a smaller set of reusable narratives supported by the same citation neighborhood and thus higher within-input similarity. Taken together, Table~\ref{tab:pairwise_sim_by_condition} suggests that the stepwise demands of targeted reconstruction reduce mode collapse and provide a practical mechanism for \emph{controllable diversity}: we can sample multiple distinct research programs per input and then select or rerank them using feasibility, novelty, or grounding criteria without abandoning the procedural ``why'' that makes plans auditable.
+
+
+
+\section{Conclusion}
+
+We introduced citation-conditioned trajectories as a controlled setting for studying how scientific novelty is produced from prior work. Given only a paper’s cited literature, models must generate a grounded research trajectory under one of two regimes: \emph{targeted reconstruction}, which aims to recover a plausible path to a known contribution, and \emph{inferred construction}, which aims to propose plausible new directions from the same citation neighborhood. By constructing a large-scale dataset of approximately 100K such trajectories and distilling them into smaller models, we isolate and evaluate the procedural component of scientific sensemaking.
+
+Our central finding runs counter to a common assumption about creativity and constraint. One might expect that explicitly training models for exploratory, forward-looking ideation would yield the greatest diversity and novelty, while training on reconstructive, outcome-constrained trajectories would narrow the space of possible generations. Instead, we observe the opposite pattern. Across model families, scales, and evaluation settings, models trained on \emph{targeted reconstruction} produce trajectories that are less similar to both the cited works and the original paper, and are more diverse across repeated samples, than models trained on inferred planning alone.
+
+This contradiction is consistent across automatic similarity metrics, human judgments, and multi-sample diversity analyses. Target-trained models do not merely paraphrase the target paper or its citations. They explore a broader set of procedural decompositions while remaining grounded in the same evidence. In contrast, models trained for inferred exploration tend to concentrate mass on a smaller set of reusable narrative templates, resulting in higher self-similarity and reduced diversity.
+
+These results suggest that constraint and structure can function as a form of procedural regularization. Training on reconstructive trajectories appears to internalize a scaffold of accountable steps, decision points, and evidentiary links. Once this scaffold is learned, it can be instantiated in multiple distinct ways, leading to greater diversity and divergence. Exploration without such structure does not necessarily expand the hypothesis space; it can instead collapse into stylistic variation around similar high-level ideas.
+
+More broadly, our findings examine how we should understand novelty and the scientific production process when considering LLMs. In particular, in order to better model how ideas are created in scientific contexts, it is necessary not just to reproduce their original ideas, but instead to examine how they might have gone from existing works to those original ideas. We hope this work serves as an initial attempt to better understand this scientific reasoning process and leverage LLMs to produce novel, interesting research.
+
+\section{Impact Statement}
+This work provides a dataset, training recipe, and evaluation framework for studying how language models learn \emph{procedurally grounded} research trajectories from citation neighborhoods. If developed responsibly, citation-conditioned trajectories could improve the transparency and auditability of research-assistant systems by forcing trajectories to remain tied to identifiable literature traces and by enabling controlled comparisons between exploratory and reconstructive ideation modes.
+
+Potential negative impacts include (i) over-reliance on model-generated trajectories that appear coherent but are weakly supported, (ii) accelerated production of low-effort or misleading research narratives, and (iii) homogenization of scientific thinking if users treat generated trajectories as authoritative. These risks motivate conservative use: treat outputs as hypotheses rather than conclusions, require human verification, and prioritize evaluations that explicitly penalize unsupported leaps while measuring diversity and divergence. Finally, because our current dataset is synthetically generated and focused primarily on computer science, it may not reflect norms or evidentiary standards in other disciplines; broadening coverage and validation is an important next step.
+
+
+
+\bibliography{example_paper}
+\bibliographystyle{icml2026}
+
+\appendix
+\newpage
+\section{Citation Neighborhood Pipeline Details}
+\label{app:pipeline}
+
+
+We illustrate the full multi-stage pipeline:
+1) extracting citation neighborhoods from S2ORC;
+2) summarizing individual papers;
+3) generating target and inferred research trajectories;
+4) enforcing structured outputs via prompting constraints.
+
+
+\subsection{YAML prompt template libraries}
+We package our prompt text as YAML template libraries to keep the pipeline reproducible and easy to audit: prompt wording is versioned separately from orchestration code, and each stage calls a named template with explicit inputs. Listing~\ref{lst:analysis-yaml} (\texttt{analysis\_prompts.yaml}) contains templates for structured paper- and citation-network analysis (e.g., role-based paper summaries, cluster profiling, and gap finding). Listing~\ref{lst:insight-yaml} (\texttt{insight\_prompts.yaml}) contains templates for cross-cluster synthesis, prompting the model to generate “cross-pollination” research ideas by connecting complementary clusters and transferring methods across areas.
+
+\lstinputlisting[
+  style=paper-code,
+  caption={YAML prompt set for paper- and citation-network analysis (e.g., cluster profiling, gap finding).},
+  label={lst:analysis-yaml}
+]{prompts/analysis_prompts.yaml}
+
+\lstinputlisting[
+  style=paper-code,
+  caption={YAML prompt set for cross-cluster synthesis and generating “cross-pollination” research ideas.},
+  label={lst:insight-yaml}
+]{prompts/insight_prompts.yaml}
+
+
+\subsection{Prompt Structures}
+We use controlled prompt templates to elicit consistent, comparable outputs from the teacher model across ideation modes. Listing~\ref{lst:prompt-inferred} shows the \emph{inferred-planning} prompt: given only cited-paper synopses (with the target text withheld), the model must hypothesize a plausible breakthrough and produce a staged research program, grounding each inference with inline paper-ID citations. Listing~\ref{lst:prompt-target} shows the complementary \emph{targeted-reconstruction} prompt: given a prescribed section outline and target synopsis, the model generates an executable trajectory with concrete checkpoints paired with meta-level rationales, enabling a faithful reconstruction-style trajectory that remains auditable and systematically comparable to the inferred setting.
+
+
+\lstinputlisting[
+  style=paper-code,
+  caption={Inferred prompt: generate a hypothesized breakthrough + research program from cited synopses only.},
+  label={lst:prompt-inferred}
+]{prompts/research_plan_infer.txt}
+
+\lstinputlisting[
+  style=paper-code,
+  caption={Targeted-reconstruction prompt: turn the target outline/synopsis into an executable trajectory with checkpoints + meta rationales.},
+  label={lst:prompt-target}
+]{prompts/research_plan_target.txt}
+
+
+
+% \begin{verbatim}
+% # Example Target Plan Prompt
+% \end{verbatim}
+
+% \begin{verbatim}
+% # Example Inferred Plan Prompt
+% \end{verbatim}
+
+\section{Citation Statistics}
+\label{app:cite-stat}
+
+A central requirement of citation-conditioned research is that models must reason over prior work in a disciplined and appropriate manner. We therefore evaluate citation behavior along two axes: \emph{structural similarity} to the teacher trajectory and \emph{semantic appropriateness} of citation usage.
+
+
+\paragraph{Citation Similarity Metrics}
+We first measure how closely the student trajectory matches the citation structure of the teacher trajectory. For each generated trajectory, we parse cited paper identifiers and compute:
+(i) the L$_1$ absolute difference in total citation count between $P^{(T)}$ and $P^{(S)}$;
+(ii) the L$_1$ difference in the number of unique cited papers;
+(iii) the Jaccard distance between the two citation sets:
+\[
+\text{JaccardDistance}(C^{(T)},C^{(S)}) = 1 - \frac{|C^{(T)} \cap C^{(S)}|}{|C^{(T)} \cup C^{(S)}|}.
+\]
+These metrics quantify whether student models attend to a similar body of evidence as the teacher when constructing research trajectories.
+Section to contain larger evaluation results across many different models (trained and untrained)
+
+
+
+
+
+\begin{table*}[ht]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrcccc}
+\toprule
+\textbf{Checkpoint} & \textbf{Len$_{\text{char}}$ (Inf)} & \textbf{Len$_{\text{char}}$ (Tgt)} & \textbf{Cites (Inf)} & \textbf{Cites (Tgt)} & \textbf{Uniq (Inf)} & \textbf{Uniq (Tgt)} & \textbf{Rep$_2$ (Inf)} & \textbf{Rep$_2$ (Tgt)} & \textbf{Rep$_{16}$ (Inf)} & \textbf{Rep$_{16}$ (Tgt)} \\
+\midrule
+Q32-Target & \heat{13919.258}{11016.898}{17499.652} & \heat{14027.972}{11760.246}{16914.440} & \heat{29.086}{29.086}{55.633} & \heat{28.082}{28.082}{55.485} & \heat{5.906}{5.906}{9.641} & \heat{5.515}{5.515}{9.082} & \heat{0.240}{0.188}{0.350} & \heat{0.247}{0.202}{0.348} & \heat{0.039}{0.007}{0.132} & \heat{0.041}{0.012}{0.107} \\
+Q32-Infer  & \heat{11016.898}{11016.898}{17499.652} & \heat{11760.246}{11760.246}{16914.440} & \heat{36.180}{29.086}{55.633} & \heat{35.187}{28.082}{55.485} & \heat{5.977}{5.906}{9.641} & \heat{5.970}{5.515}{9.082} & \heat{0.188}{0.188}{0.350} & \heat{0.202}{0.202}{0.348} & \heat{0.007}{0.007}{0.132} & \heat{0.012}{0.012}{0.107} \\
+Q32-Both   & \heat{11303.008}{11016.898}{17499.652} & \heat{12319.485}{11760.246}{16914.440} & \heat{37.023}{29.086}{55.633} & \heat{32.037}{28.082}{55.485} & \heat{5.914}{5.906}{9.641} & \heat{5.522}{5.515}{9.082} & \heat{0.190}{0.188}{0.350} & \heat{0.234}{0.202}{0.348} & \heat{0.012}{0.007}{0.132} & \heat{0.027}{0.012}{0.107} \\
+\midrule
+Q4-Target  & \heat{16723.875}{11016.898}{17499.652} & \heat{15216.052}{11760.246}{16914.440} & \heat{36.961}{29.086}{55.633} & \heat{34.022}{28.082}{55.485} & \heat{9.641}{5.906}{9.641} & \heat{9.082}{5.515}{9.082} & \heat{0.350}{0.188}{0.350} & \heat{0.348}{0.202}{0.348} & \heat{0.132}{0.007}{0.132} & \heat{0.107}{0.012}{0.107} \\
+Q4-I-Infer & \heat{12327.438}{11016.898}{17499.652} & \heat{16914.440}{11760.246}{16914.440} & \heat{52.703}{29.086}{55.633} & \heat{53.284}{28.082}{55.485} & \heat{5.977}{5.906}{9.641} & \heat{6.082}{5.515}{9.082} & \heat{0.242}{0.188}{0.350} & \heat{0.307}{0.202}{0.348} & \heat{0.060}{0.007}{0.132} & \heat{0.098}{0.012}{0.107} \\
+Q4-I-Both  & \heat{14708.986}{11016.898}{17499.652} & \heat{16173.500}{11760.246}{16914.440} & \heat{51.672}{29.086}{55.633} & \heat{48.052}{28.082}{55.485} & \heat{6.031}{5.906}{9.641} & \heat{5.828}{5.515}{9.082} & \heat{0.281}{0.188}{0.350} & \heat{0.314}{0.202}{0.348} & \heat{0.075}{0.007}{0.132} & \heat{0.082}{0.012}{0.107} \\
+\midrule
+Q303-Target & \heat{16464.223}{11016.898}{17499.652} & \heat{15427.216}{11760.246}{16914.440} & \heat{42.962}{29.086}{55.633} & \heat{39.649}{28.082}{55.485} & \heat{8.156}{5.906}{9.641} & \heat{7.761}{5.515}{9.082} & \heat{0.323}{0.188}{0.350} & \heat{0.312}{0.202}{0.348} & \heat{0.097}{0.007}{0.132} & \heat{0.080}{0.012}{0.107} \\
+Q303-I-Infer& \heat{12413.791}{11016.898}{17499.652} & \heat{16871.356}{11760.246}{16914.440} & \heat{55.633}{29.086}{55.633} & \heat{55.485}{28.082}{55.485} & \heat{6.000}{5.906}{9.641} & \heat{5.985}{5.515}{9.082} & \heat{0.250}{0.188}{0.350} & \heat{0.309}{0.202}{0.348} & \heat{0.059}{0.007}{0.132} & \heat{0.100}{0.012}{0.107} \\
+Q303-I-Both & \heat{15064.660}{11016.898}{17499.652} & \heat{16095.015}{11760.246}{16914.440} & \heat{54.287}{29.086}{55.633} & \heat{50.694}{28.082}{55.485} & \heat{6.164}{5.906}{9.641} & \heat{5.940}{5.515}{9.082} & \heat{0.286}{0.188}{0.350} & \heat{0.318}{0.202}{0.348} & \heat{0.074}{0.007}{0.132} & \heat{0.083}{0.012}{0.107} \\
+Q303-Infer  & \heat{15419.668}{11016.898}{17499.652} & \heat{15658.179}{11760.246}{16914.440} & \heat{44.094}{29.086}{55.633} & \heat{43.037}{28.082}{55.485} & \heat{7.352}{5.906}{9.641} & \heat{7.343}{5.515}{9.082} & \heat{0.292}{0.188}{0.350} & \heat{0.297}{0.202}{0.348} & \heat{0.071}{0.007}{0.132} & \heat{0.068}{0.012}{0.107} \\
+Q303-Both   & \heat{15562.858}{11016.898}{17499.652} & \heat{15575.903}{11760.246}{16914.440} & \heat{43.344}{29.086}{55.633} & \heat{41.918}{28.082}{55.485} & \heat{7.180}{5.906}{9.641} & \heat{7.045}{5.515}{9.082} & \heat{0.291}{0.188}{0.350} & \heat{0.300}{0.202}{0.348} & \heat{0.073}{0.007}{0.132} & \heat{0.070}{0.012}{0.107} \\
+Q303-None   & \heat{15285.785}{11016.898}{17499.652} & \heat{15252.127}{11760.246}{16914.440} & \heat{37.438}{29.086}{55.633} & \heat{35.649}{28.082}{55.485} & \heat{6.875}{5.906}{9.641} & \heat{6.985}{5.515}{9.082} & \heat{0.271}{0.188}{0.350} & \heat{0.286}{0.202}{0.348} & \heat{0.056}{0.007}{0.132} & \heat{0.060}{0.012}{0.107} \\
+\midrule
+Q116-Target & \heat{17499.652}{11016.898}{17499.652} & \heat{15855.545}{11760.246}{16914.440} & \heat{40.633}{29.086}{55.633} & \heat{37.679}{28.082}{55.485} & \heat{9.438}{5.906}{9.641} & \heat{8.993}{5.515}{9.082} & \heat{0.343}{0.188}{0.350} & \heat{0.334}{0.202}{0.348} & \heat{0.104}{0.007}{0.132} & \heat{0.086}{0.012}{0.107} \\
+Q116-I-Infer& \heat{12854.697}{11016.898}{17499.652} & \heat{16907.500}{11760.246}{16914.440} & \heat{53.047}{29.086}{55.633} & \heat{53.015}{28.082}{55.485} & \heat{5.953}{5.906}{9.641} & \heat{6.030}{5.515}{9.082} & \heat{0.255}{0.188}{0.350} & \heat{0.306}{0.202}{0.348} & \heat{0.059}{0.007}{0.132} & \heat{0.096}{0.012}{0.107} \\
+Q116-I-Both & \heat{15208.875}{11016.898}{17499.652} & \heat{16255.732}{11760.246}{16914.440} & \heat{51.523}{29.086}{55.633} & \heat{47.418}{28.082}{55.485} & \heat{6.070}{5.906}{9.641} & \heat{5.918}{5.515}{9.082} & \heat{0.286}{0.188}{0.350} & \heat{0.316}{0.202}{0.348} & \heat{0.072}{0.007}{0.132} & \heat{0.082}{0.012}{0.107} \\
+Q116-Infer  & \heat{16207.256}{11016.898}{17499.652} & \heat{15893.517}{11760.246}{16914.440} & \heat{42.266}{29.086}{55.633} & \heat{41.507}{28.082}{55.485} & \heat{7.430}{5.906}{9.641} & \heat{7.469}{5.515}{9.082} & \heat{0.303}{0.188}{0.350} & \heat{0.300}{0.202}{0.348} & \heat{0.077}{0.007}{0.132} & \heat{0.070}{0.012}{0.107} \\
+Q116-Both   & \heat{16255.000}{11016.898}{17499.652} & \heat{15861.560}{11760.246}{16914.440} & \heat{41.617}{29.086}{55.633} & \heat{40.172}{28.082}{55.485} & \heat{7.258}{5.906}{9.641} & \heat{7.082}{5.515}{9.082} & \heat{0.301}{0.188}{0.350} & \heat{0.303}{0.202}{0.348} & \heat{0.078}{0.007}{0.132} & \heat{0.072}{0.012}{0.107} \\
+Q116-None   & \heat{15836.952}{11016.898}{17499.652} & \heat{15449.963}{11760.246}{16914.440} & \heat{36.688}{29.086}{55.633} & \heat{35.284}{28.082}{55.485} & \heat{6.812}{5.906}{9.641} & \heat{6.933}{5.515}{9.082} & \heat{0.279}{0.188}{0.350} & \heat{0.287}{0.202}{0.348} & \heat{0.058}{0.007}{0.132} & \heat{0.060}{0.012}{0.107} \\
+\midrule
+Q4-Infer    & \heat{16608.129}{11016.898}{17499.652} & \heat{15974.329}{11760.246}{16914.440} & \heat{42.180}{29.086}{55.633} & \heat{39.724}{28.082}{55.485} & \heat{7.531}{5.906}{9.641} & \heat{7.321}{5.515}{9.082} & \heat{0.306}{0.188}{0.350} & \heat{0.293}{0.202}{0.348} & \heat{0.074}{0.007}{0.132} & \heat{0.066}{0.012}{0.107} \\
+Q4-Both     & \heat{16721.926}{11016.898}{17499.652} & \heat{15922.202}{11760.246}{16914.440} & \heat{41.625}{29.086}{55.633} & \heat{40.157}{28.082}{55.485} & \heat{7.398}{5.906}{9.641} & \heat{7.269}{5.515}{9.082} & \heat{0.304}{0.188}{0.350} & \heat{0.296}{0.202}{0.348} & \heat{0.074}{0.007}{0.132} & \heat{0.069}{0.012}{0.107} \\
+Q4-None     & \heat{16419.836}{11016.898}{17499.652} & \heat{15606.097}{11760.246}{16914.440} & \heat{37.305}{29.086}{55.633} & \heat{35.590}{28.082}{55.485} & \heat{7.055}{5.906}{9.641} & \heat{7.052}{5.515}{9.082} & \heat{0.288}{0.188}{0.350} & \heat{0.283}{0.202}{0.348} & \heat{0.062}{0.007}{0.132} & \heat{0.060}{0.012}{0.107} \\
+\bottomrule
+\end{tabular}
+}%
+\caption{Generation statistics for inferred vs. target ideations. We report average generation length (chars), citation usage (total/unique), and repetition proportions (2-gram and 16-gram). Cell color indicates per-column magnitude (darker = larger).}
+\label{tab:generation_statistics}
+\end{table*}
+
+\begin{table*}[ht]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrrrrrrrrrrr}
+\toprule
+\textbf{Model} & \textbf{Acc.} & \textbf{Easy} & \textbf{Mid} & \textbf{Hard} & \textbf{Miss} &
+\textbf{Agro.} & \textbf{Econ.} & \textbf{Edu.} & \textbf{Eng.} & \textbf{Hist.} & \textbf{Law} &
+\textbf{Lit./Arts} & \textbf{Mgmt} & \textbf{Med.} & \textbf{Mil.} & \textbf{Phil.} & \textbf{Sci.} & \textbf{Soc.} \\
+\midrule
+Q303-I-Both   & \heat{43.2}{33.2}{45.9} & \heat{50.8}{38.4}{50.8} & \heat{47.4}{36.3}{49.9} & \heat{27.7}{20.9}{34.4} & \heat{18.2}{1.8}{19.5} & \heat{40.6}{33.1}{43.3} & \heat{53.9}{38.9}{53.9} & \heat{49.6}{41.1}{49.8} & \heat{41.6}{35.8}{44.8} & \heat{37.4}{18.7}{37.4} & \heat{44.7}{37.8}{44.7} & \heat{37.8}{24.1}{37.8} & \heat{44.9}{38.5}{44.9} & \heat{48.1}{37.5}{48.1} & \heat{48.3}{40.0}{50.7} & \heat{52.7}{41.2}{54.5} & \heat{42.5}{32.4}{47.8} & \heat{46.2}{35.0}{50.3} \\
+Q303-I-Infer  & \heat{42.1}{33.2}{45.9} & \heat{50.4}{38.4}{50.8} & \heat{46.4}{36.3}{49.9} & \heat{25.9}{20.9}{34.4} & \heat{19.5}{1.8}{19.5} & \heat{42.9}{33.1}{43.3} & \heat{52.2}{38.9}{53.9} & \heat{49.8}{41.1}{49.8} & \heat{40.2}{35.8}{44.8} & \heat{37.1}{18.7}{37.4} & \heat{43.8}{37.8}{44.7} & \heat{37.6}{24.1}{37.8} & \heat{42.9}{38.5}{44.9} & \heat{47.8}{37.5}{48.1} & \heat{48.3}{40.0}{50.7} & \heat{49.9}{41.2}{54.5} & \heat{41.3}{32.4}{47.8} & \heat{46.2}{35.0}{50.3} \\
+Q303-I-None   & \heat{45.9}{33.2}{45.9} & \heat{50.3}{38.4}{50.8} & \heat{49.9}{36.3}{49.9} & \heat{34.4}{20.9}{34.4} & \heat{13.9}{1.8}{19.5} & \heat{43.3}{33.1}{43.3} & \heat{51.4}{38.9}{53.9} & \heat{48.1}{41.1}{49.8} & \heat{44.8}{35.8}{44.8} & \heat{35.5}{18.7}{37.4} & \heat{44.7}{37.8}{44.7} & \heat{37.0}{24.1}{37.8} & \heat{42.3}{38.5}{44.9} & \heat{47.9}{37.5}{48.1} & \heat{50.7}{40.0}{50.7} & \heat{51.3}{41.2}{54.5} & \heat{47.8}{32.4}{47.8} & \heat{50.3}{35.0}{50.3} \\
+Q303-I-Target & \heat{43.1}{33.2}{45.9} & \heat{50.7}{38.4}{50.8} & \heat{47.4}{36.3}{49.9} & \heat{27.4}{20.9}{34.4} & \heat{17.9}{1.8}{19.5} & \heat{41.2}{33.1}{43.3} & \heat{52.7}{38.9}{53.9} & \heat{49.8}{41.1}{49.8} & \heat{41.4}{35.8}{44.8} & \heat{36.0}{18.7}{37.4} & \heat{44.5}{37.8}{44.7} & \heat{37.8}{24.1}{37.8} & \heat{44.7}{38.5}{44.9} & \heat{47.8}{37.5}{48.1} & \heat{50.2}{40.0}{50.7} & \heat{54.5}{41.2}{54.5} & \heat{42.6}{32.4}{47.8} & \heat{45.5}{35.0}{50.3} \\
+\midrule
+Q32-Both      & \heat{37.9}{33.2}{45.9} & \heat{44.6}{38.4}{50.8} & \heat{41.3}{36.3}{49.9} & \heat{24.8}{20.9}{34.4} & \heat{6.1}{1.8}{19.5} & \heat{36.3}{33.1}{43.3} & \heat{44.8}{38.9}{53.9} & \heat{47.1}{41.1}{49.8} & \heat{38.1}{35.8}{44.8} & \heat{27.7}{18.7}{37.4} & \heat{43.0}{37.8}{44.7} & \heat{28.8}{24.1}{37.8} & \heat{43.5}{38.5}{44.9} & \heat{41.9}{37.5}{48.1} & \heat{41.9}{40.0}{50.7} & \heat{45.0}{41.2}{54.5} & \heat{36.8}{32.4}{47.8} & \heat{40.6}{35.0}{50.3} \\
+Q32-Infer     & \heat{38.3}{33.2}{45.9} & \heat{44.2}{38.4}{50.8} & \heat{41.7}{36.3}{49.9} & \heat{26.4}{20.9}{34.4} & \heat{5.3}{1.8}{19.5} & \heat{34.5}{33.1}{43.3} & \heat{44.6}{38.9}{53.9} & \heat{46.3}{41.1}{49.8} & \heat{38.4}{35.8}{44.8} & \heat{27.4}{18.7}{37.4} & \heat{42.7}{37.8}{44.7} & \heat{30.2}{24.1}{37.8} & \heat{44.7}{38.5}{44.9} & \heat{42.4}{37.5}{48.1} & \heat{41.9}{40.0}{50.7} & \heat{45.0}{41.2}{54.5} & \heat{37.9}{32.4}{47.8} & \heat{40.9}{35.0}{50.3} \\
+Q32-Target    & \heat{38.4}{33.2}{45.9} & \heat{44.8}{38.4}{50.8} & \heat{41.7}{36.3}{49.9} & \heat{25.7}{20.9}{34.4} & \heat{5.8}{1.8}{19.5} & \heat{35.4}{33.1}{43.3} & \heat{45.2}{38.9}{53.9} & \heat{47.4}{41.1}{49.8} & \heat{38.4}{35.8}{44.8} & \heat{27.9}{18.7}{37.4} & \heat{43.1}{37.8}{44.7} & \heat{29.8}{24.1}{37.8} & \heat{44.6}{38.5}{44.9} & \heat{42.4}{37.5}{48.1} & \heat{41.9}{40.0}{50.7} & \heat{44.9}{41.2}{54.5} & \heat{37.2}{32.4}{47.8} & \heat{41.5}{35.0}{50.3} \\
+\midrule
+Q4-Both       & \heat{33.2}{33.2}{45.9} & \heat{39.2}{38.4}{50.8} & \heat{36.5}{36.3}{49.9} & \heat{20.9}{20.9}{34.4} & \heat{3.5}{1.8}{19.5} & \heat{33.5}{33.1}{43.3} & \heat{39.8}{38.9}{53.9} & \heat{42.6}{41.1}{49.8} & \heat{35.8}{35.8}{44.8} & \heat{18.9}{18.7}{37.4} & \heat{37.8}{37.8}{44.7} & \heat{24.1}{24.1}{37.8} & \heat{38.8}{38.5}{44.9} & \heat{37.9}{37.5}{48.1} & \heat{40.0}{40.0}{50.7} & \heat{41.2}{41.2}{54.5} & \heat{32.5}{32.4}{47.8} & \heat{35.0}{35.0}{50.3} \\
+Q4-I-Both     & \heat{33.3}{33.2}{45.9} & \heat{39.2}{38.4}{50.8} & \heat{36.3}{36.3}{49.9} & \heat{21.2}{20.9}{34.4} & \heat{3.7}{1.8}{19.5} & \heat{33.7}{33.1}{43.3} & \heat{39.6}{38.9}{53.9} & \heat{42.5}{41.1}{49.8} & \heat{35.8}{35.8}{44.8} & \heat{19.4}{18.7}{37.4} & \heat{38.2}{37.8}{44.7} & \heat{24.5}{24.1}{37.8} & \heat{39.1}{38.5}{44.9} & \heat{37.5}{37.5}{48.1} & \heat{40.0}{40.0}{50.7} & \heat{41.2}{41.2}{54.5} & \heat{32.4}{32.4}{47.8} & \heat{35.1}{35.0}{50.3} \\
+Q4-I-Infer    & \heat{33.5}{33.2}{45.9} & \heat{39.4}{38.4}{50.8} & \heat{36.5}{36.3}{49.9} & \heat{21.9}{20.9}{34.4} & \heat{4.4}{1.8}{19.5} & \heat{33.7}{33.1}{43.3} & \heat{39.6}{38.9}{53.9} & \heat{42.8}{41.1}{49.8} & \heat{35.8}{35.8}{44.8} & \heat{19.2}{18.7}{37.4} & \heat{38.2}{37.8}{44.7} & \heat{24.5}{24.1}{37.8} & \heat{39.1}{38.5}{44.9} & \heat{37.5}{37.5}{48.1} & \heat{40.0}{40.0}{50.7} & \heat{41.4}{41.2}{54.5} & \heat{32.6}{32.4}{47.8} & \heat{35.1}{35.0}{50.3} \\
+Q4-I-None     & \heat{33.9}{33.2}{45.9} & \heat{38.4}{38.4}{50.8} & \heat{36.5}{36.3}{49.9} & \heat{24.4}{20.9}{34.4} & \heat{1.8}{1.8}{19.5} & \heat{33.1}{33.1}{43.3} & \heat{38.9}{38.9}{53.9} & \heat{41.1}{41.1}{49.8} & \heat{36.0}{35.8}{44.8} & \heat{18.7}{18.7}{37.4} & \heat{38.2}{37.8}{44.7} & \heat{24.5}{24.1}{37.8} & \heat{38.5}{38.5}{44.9} & \heat{37.5}{37.5}{48.1} & \heat{40.0}{40.0}{50.7} & \heat{41.4}{41.2}{54.5} & \heat{34.6}{32.4}{47.8} & \heat{35.1}{35.0}{50.3} \\
+Q4-I-Target   & \heat{33.6}{33.2}{45.9} & \heat{39.0}{38.4}{50.8} & \heat{36.7}{36.3}{49.9} & \heat{22.2}{20.9}{34.4} & \heat{3.6}{1.8}{19.5} & \heat{33.7}{33.1}{43.3} & \heat{39.8}{38.9}{53.9} & \heat{42.8}{41.1}{49.8} & \heat{35.8}{35.8}{44.8} & \heat{19.2}{18.7}{37.4} & \heat{38.2}{37.8}{44.7} & \heat{24.5}{24.1}{37.8} & \heat{39.1}{38.5}{44.9} & \heat{37.5}{37.5}{48.1} & \heat{40.0}{40.0}{50.7} & \heat{41.4}{41.2}{54.5} & \heat{32.6}{32.4}{47.8} & \heat{35.1}{35.0}{50.3} \\
+Q4-Infer      & \heat{33.4}{33.2}{45.9} & \heat{39.1}{38.4}{50.8} & \heat{36.6}{36.3}{49.9} & \heat{21.9}{20.9}{34.4} & \heat{3.2}{1.8}{19.5} & \heat{33.7}{33.1}{43.3} & \heat{39.8}{38.9}{53.9} & \heat{42.9}{41.1}{49.8} & \heat{35.8}{35.8}{44.8} & \heat{19.2}{18.7}{37.4} & \heat{38.2}{37.8}{44.7} & \heat{24.5}{24.1}{37.8} & \heat{39.1}{38.5}{44.9} & \heat{37.5}{37.5}{48.1} & \heat{40.0}{40.0}{50.7} & \heat{41.4}{41.2}{54.5} & \heat{32.6}{32.4}{47.8} & \heat{35.1}{35.0}{50.3} \\
+Q4-Target     & \heat{33.2}{33.2}{45.9} & \heat{39.2}{38.4}{50.8} & \heat{36.5}{36.3}{49.9} & \heat{20.9}{20.9}{34.4} & \heat{3.5}{1.8}{19.5} & \heat{33.5}{33.1}{43.3} & \heat{39.2}{38.9}{53.9} & \heat{42.6}{41.1}{49.8} & \heat{35.8}{35.8}{44.8} & \heat{18.9}{18.7}{37.4} & \heat{37.8}{37.8}{44.7} & \heat{24.1}{24.1}{37.8} & \heat{38.8}{38.5}{44.9} & \heat{37.9}{37.5}{48.1} & \heat{40.0}{40.0}{50.7} & \heat{41.2}{41.2}{54.5} & \heat{32.5}{32.4}{47.8} & \heat{35.0}{35.0}{50.3} \\
+\bottomrule
+\end{tabular}
+}%
+\caption{SuperGPQA results (\%). We report overall accuracy, difficulty-split accuracy (Easy/Mid/Hard), miss rate, and per-domain accuracy. Cell color indicates per-column magnitude (darker = larger).}
+\label{tab:supergpqa_full}
+\end{table*}
+
+
+Table~\ref{tab:generation_statistics} summarizes how our different SFT formatting/generation regimes trade off length, citation density, and repetition. Across checkpoints, the \texttt{I-Infer} setting tends to allocate a larger fraction of the budget to citations (higher \# citations and comparable or slightly higher unique citations) while remaining relatively concise in total characters. In contrast, \texttt{Target} generations are typically longer in raw character count but do not consistently increase citation coverage, suggesting that additional non-citation context dominates the extra budget. The repetition metrics (\textit{Rep}$_2$ and \textit{Rep}$_{16}$) generally increase with longer outputs, indicating that expanding the character budget can add redundant text rather than new evidence.
+
+
+\section{SuperGPQA Results}
+\label{app:sgpqa}
+
+SuperGPQA consists of 13 sub-benchmarks spanning diverse areas of knowledge and reasoning difficulty. Evaluating on SuperGPQA allows us to measure whether a computer-science-heavy training signal induces broader reasoning improvements or domain overfitting.
+
+
+
+
+
+Table~\ref{tab:supergpqa_full} shows that these formatting differences translate into measurable downstream behavior on SuperGPQA. Within each backbone family (e.g., Q303, Q32, Q4), performance varies with how much of the context budget is spent on grounded evidence versus filler: settings that preserve stronger citation signal tend to maintain or improve accuracy and per-domain robustness, whereas simply increasing verbosity yields limited gains. Notably, the hardest split remains the main bottleneck across all variants, so improvements in evidence allocation are most valuable when they help the model stay anchored under high uncertainty. Taken together, the two tables support our design choice to \emph{prioritize citation retention} and \emph{prune surrounding text}: the statistics indicate that extra characters are often absorbed by repetition, while the task results suggest that preserving grounded references better sustains generalization across domains.
+
+
+\section{SFT Ablations}
+\label{app:sft}
+
+We ablate two SFT formatting knobs: the amount of prepended context (character budget) and the maximum number of citations retained.
+Figure~\ref{fig:sft-charbudget} shows that expanding the character budget helps early but quickly plateaus when citation capacity is already high.
+In contrast, Figure~\ref{fig:sft-maxcites} shows that, under a fixed 5k character budget, increasing the citation cap continues to reduce validation loss.
+Together, these trends justify allocating limited context to \emph{citations} and pruning non-citation characters.
+
+% Top (single-column) figure
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\columnwidth]{imgs/loss_vs_char_budget_max_citation_100.pdf}
+  \caption{\textbf{SFT ablation: character budget (max\_citations=100).}
+  Increasing the prepended character budget reduces validation loss initially, then saturates, indicating diminishing returns from additional non-citation context.}
+  \label{fig:sft-charbudget}
+\end{figure}
+
+% Bottom (single-column) figure
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\columnwidth]{imgs/loss_vs_max_citations_char_budget_5000.pdf}
+  \caption{\textbf{SFT ablation: citation cap (character budget = 5k).}
+  Under a fixed character budget, allowing more citations consistently improves validation loss, motivating our choice to maximize citation retention while pruning surrounding text.}
+  \label{fig:sft-maxcites}
+\end{figure}
+\subsection{Example Citation-Conditioned Research Trajectory}
+\label{app:sample-output}
+
+To illustrate the structure and level of detail produced by our pipeline, we include below a representative \emph{inferred} citation-conditioned research trajectory generated from a syntactic parsing citation neighborhood.
+
+This example demonstrates:
+(i) a clearly articulated hypothesized breakthrough grounded in cited work,
+(ii) a staged research program with checkpoints and decision gates,
+(iii) meta-level considerations and risks, and
+(iv) inline citation identifiers that anchor the reasoning to the literature.
+
+\begin{tcolorbox}[breakable]
+
+\textbf{Hypothesized Breakthrough}
+
+The target paper likely introduces a \textbf{discriminative, incremental parsing framework that integrates efficient large-margin learning with structured prediction over complex syntactic derivations}, enabling high-accuracy parsing under computational constraints. The novelty lies in combining the formal expressiveness of Tree Adjoining Grammar (TAG) with scalable discriminative training via approximate search optimization, addressing the gap between powerful formalisms and tractable learning [3066240]. 
+
+The system architecture probably employs a discriminative model based on linear scoring or structured SVM principles [781], trained using online large-margin updates [12926517] or perceptron-style updates [10366378]. Parsing decisions are made left-to-right with beam search [10366378], allowing dynamic coordination and non-projective dependencies while maintaining efficiency.
+
+Evaluation would likely use the Penn Treebank (PTB), with success measured by syntactic dependency F-score on LTAG derivation trees [3066240]. Comparisons would include generative parsers [10366378] and discriminative reranking systems [6186704], evaluated using F-measure on dependency accuracy [12926517].
+
+\vspace{0.5em}
+\textbf{High-Impact Research Program}
+
+\textbf{Idea Formulation}
+
+\begin{itemize}
+\item \textbf{Action:} Define a discriminative parsing framework supporting full adjoining operations and predicate coordination within LTAG-spinal [3066240].
+\item \textbf{Checkpoint:} Formal specification of the joint feature space mapping tokens to LTAG derivation trees.
+\item \textbf{Rationale:} Discriminative models offer greater feature flexibility than generative approaches [6186704], and approximate search enables tractable learning [781].
+\item \textbf{Open Question:} How to control combinatorial growth in derivation space?
+\item \textbf{Contingency:} Use bounded online updates [12926517] or hybrid reranking [10366378].
+\end{itemize}
+
+\textbf{Modeling}
+
+\begin{itemize}
+\item \textbf{Action:} Use case-factor diagrams (CFDs) to represent feasible derivations efficiently [197521].
+\item \textbf{Checkpoint:} Demonstrate compact representation and efficient inference.
+\item \textbf{Risk:} Feature engineering may dominate performance.
+\item \textbf{Decision Gate:} Validate improved accuracy relative to generative baselines [10366378].
+\end{itemize}
+
+\textbf{Experimentation}
+
+\begin{itemize}
+\item \textbf{Action:} Train on PTB section 23 using beam search [10366378].
+\item \textbf{Checkpoint:} Achieve $\geq$ 88.8\% dependency F-score.
+\item \textbf{Meta-Level Consideration:} Evaluate beam width sensitivity and convergence under large-margin updates [12926517].
+\end{itemize}
+
+\textbf{Validation}
+
+\begin{itemize}
+\item \textbf{Action:} Evaluate on non-projective dependencies and predicate coordination tasks [3066240].
+\item \textbf{Checkpoint:} Demonstrate statistically significant gains on deep syntactic phenomena.
+\item \textbf{Risk:} Overfitting from high-dimensional features; mitigate via regularization [781].
+\end{itemize}
+
+\textbf{Analysis}
+
+\begin{itemize}
+\item \textbf{Action:} Conduct ablation studies and runtime–accuracy tradeoff analysis [781].
+\item \textbf{Future Direction:} Extend to cross-lingual parsing using discriminative alignment principles [6186704].
+\end{itemize}
+
+\end{tcolorbox}
+
+This example highlights the characteristic structure of citation-conditioned trajectories: a top-level hypothesized breakthrough followed by staged procedural commitments, checkpoints, risks, and contingencies. The inline citation identifiers anchor each step to the original citation neighborhood, making the trajectory auditable and directly comparable across inferred and targeted supervision regimes.
+
+\end{document}

@@ -1,0 +1,317 @@
+% ================================================================
+%  qualitative_sensemaking.tex
+%  Figures needed: imgs/fig_stage_dist, imgs/fig_radar_domain, imgs/fig_swimlanes
+%  Macros needed (defined in preamble):
+%    \Tforag \Tshoebox \Tschema \Thyp \Telab \Tquest \Treframe \Tpres
+%    \marginanno{pill-cmd}{#num}{text}
+% ================================================================
+\label{sec:qual_sensemaking}
+
+
+% ----------------------------------------------------------------
+% E  Annotated Plan Excerpts
+% ----------------------------------------------------------------
+We present two contrasting domain pairs with sentence-level annotations.
+Coloured pills identify the sensemaking stage of each span;
+grey side-blocks surface margin reasoning.
+
+\paragraph{Example 1\,---\,Face Attributes
+  (\textit{Slim-Net} vs.\ \textit{Multi-Task DL}).}
+
+\medskip
+\noindent
+\textbf{\small TARGET} {\small (reconstructive / paper-aligned)}
+
+\smallskip
+\begin{mdframed}[
+  linecolor=teal!50, linewidth=1.2pt, backgroundcolor=teal!3,
+  innerleftmargin=9pt, innerrightmargin=9pt,
+  innertopmargin=7pt, innerbottommargin=7pt,
+  skipabove=2pt, skipbelow=4pt]
+
+\noindent\textbf{\small \S01 — Problem Definition \& Scope}
+
+\smallskip\noindent
+\Tforag
+\textit{The intent is to rigorously define the challenge of face attribute
+prediction under strict computational constraints, ensuring the research
+program targets real-world deployability.}
+Key criteria: quantifiable efficiency metrics, prioritised over broader
+facial-analysis tasks.
+
+\smallskip
+\marginanno{\Tshoebox}{\#01}{%
+  \textit{Define the attribute set and source dataset as CelebA
+  (40 attributes: gender, age, smile, glasses, beard, bald).}
+  Ensures direct comparability with the 91.24\% accuracy claim.}
+
+\smallskip\noindent
+\Tschema
+\textit{Quantify resource constraints: Target ${<}0.5$M parameters
+(25$\times$ reduction from $\sim$12.5M baselines),
+FLOPs ${<}50$M, memory reduction ${>}87\%$.}
+Concrete, falsifiable goals derived directly from the paper's claims.
+
+\bigskip\noindent\textbf{\small \S02 — Model Architecture Design}
+
+\smallskip\noindent
+\Thyp
+\textit{The intent is to replicate the core architectural innovation ---
+the ``Slim Module'' --- and its assembly into ``Slim-Net''.}
+Key criterion: fidelity to the described module composition.
+
+\smallskip
+\marginanno{\Tschema}{\#03}{%
+  \textit{Specify the Slim Module:
+  Input $\to$ Depthwise Sep.\ Conv $(k{\times}k)$ $\to$ BN $\to$ ReLU
+  $\to$ Pointwise Conv $(1{\times}1)$ $\to$ BN $\to$ ReLU $\to$ Output.}
+  Directly mirrors the paper's description.}
+
+\smallskip
+\marginanno{\Tquest}{\#04}{%
+  \textit{Fallback: If specific kernel size or module count $N$ is not
+  provided, start with $k=3$, $N=5$, then optimise.}
+  Proactive frame-questioning against the under-specified architecture.}
+
+\bigskip\noindent\textbf{\small \S03 — Training \& Optimisation}
+
+\smallskip\noindent
+\Telab
+\textit{Implement knowledge distillation: train a ResNet-50 teacher on CelebA,
+then train the student Slim-Net using combined cross-entropy + KL-divergence loss.}
+Distillation transfers knowledge from a powerful but inefficient model.
+
+\smallskip\noindent
+\Treframe
+\textit{Test generalisation: evaluate Slim-Net on a small
+out-of-distribution dataset (e.g., LFWA) without fine-tuning,
+reporting accuracy drop.}
+Shifts the evaluation frame from in-distribution to OOD robustness.
+
+\end{mdframed}
+
+\medskip
+\noindent
+\textbf{\small INFER} {\small (forward / open ideation)}
+
+\smallskip
+\begin{mdframed}[
+  linecolor=violet!45, linewidth=1.2pt, backgroundcolor=violet!3,
+  innerleftmargin=9pt, innerrightmargin=9pt,
+  innertopmargin=7pt, innerbottommargin=7pt,
+  skipabove=2pt, skipbelow=4pt]
+
+\noindent\textbf{\small \S01 — Hypothesised Breakthrough}
+
+\smallskip\noindent
+\Thyp
+\textit{The target paper likely introduces a unified multi-task deep learning
+framework for facial attribute recognition in unconstrained environments,
+with a focus on attribute heterogeneity and severe label imbalance.}
+
+\smallskip
+\marginanno{\Tschema}{\#01}{%
+  \textit{Novelty: a mixed objective optimisation strategy with adaptive
+  loss re-weighting enabling joint learning without compromising
+  rare-label performance.}}
+
+\smallskip\noindent
+\Telab
+\textit{The architecture is expected to build on a deep CNN backbone ---
+possibly Inception-style or ResNeXt --- incorporating shared and
+task-specific feature pathways.}
+
+\bigskip\noindent\textbf{\small \S02 — Idea Formulation}
+
+\smallskip\noindent
+\Tforag
+\textit{Conduct a comprehensive analysis of facial attribute types,
+categorising by semantic scope (local vs.\ global) and distribution
+(balanced vs.\ imbalanced).
+Use this to define task groups and design a modular network.}
+
+\smallskip
+\marginanno{\Tquest}{\#04}{%
+  \textit{Open Question: How to optimally partition the network for
+  maximal cross-task transfer without negative interference?}}
+
+\bigskip\noindent\textbf{\small \S03 — Modelling}
+
+\smallskip\noindent
+\Tschema
+\textit{Design a deep CNN backbone using Inception or ResNeXt blocks.
+Implement a mixed objective loss with domain-adaptive re-weighting.}
+
+\smallskip
+\marginanno{\Tquest}{\#05}{%
+  \textit{Risk: Adaptive re-weighting may over-suppress rare tasks;
+  monitor per-attribute gradients and introduce minimum weight constraints.}}
+
+\smallskip
+\marginanno{\Treframe}{\#06}{%
+  \textit{Contingency: Fall back to DMTL's category-specific learning
+  structure if mixed objectives underperform.}}
+
+\end{mdframed}
+
+\bigskip
+\paragraph{Example 2\,---\,RL Safety
+  (\textit{SDP Synthesis} vs.\ \textit{GP-MPC Control}).}
+
+\medskip
+\noindent
+\textbf{\small TARGET} {\small (reconstructive / paper-aligned)}
+
+\smallskip
+\begin{mdframed}[
+  linecolor=teal!50, linewidth=1.2pt, backgroundcolor=teal!3,
+  innerleftmargin=9pt, innerrightmargin=9pt,
+  innertopmargin=7pt, innerbottommargin=7pt,
+  skipabove=2pt, skipbelow=4pt]
+
+\noindent\textbf{\small \S01 — Problem Formulation \& Safety Requirements}
+
+\smallskip\noindent
+\Tforag
+\textit{Alternative approaches that embed safety implicitly within reward
+shaping are avoided because they offer no provable guarantees.}
+Narrows the search space to verifiable constraint-satisfaction methods.
+
+\smallskip
+\marginanno{\Tschema}{\#01}{%
+  \textit{Formalise the discrete-time system as
+  $\mathbf{x}_{k+1} = f(\mathbf{x}_k,\mathbf{u}_k)+\mathbf{d}_k$,
+  with bounded disturbances $\mathbf{d}_k$ and constraints
+  $\mathbf{x}_k\!\in\!\mathcal{X}$, $\mathbf{u}_k\!\in\!\mathcal{U}$.}}
+
+\smallskip\noindent
+\Thyp
+\textit{Specify exponential stability:
+$\|\mathbf{x}_k\|\leq\beta\,\alpha^k\,\|\mathbf{x}_0\|$ for $\beta\geq1$,
+$0{<}\alpha{<}1$, to be enforced by the initial policy.}
+
+\smallskip
+\marginanno{\Tquest}{\#02}{%
+  \textit{Verify the existence of at least one admissible policy satisfying
+  all constraints before investing in SDP synthesis; if not, refine the
+  constraint set.}}
+
+\bigskip\noindent\textbf{\small \S03 — SDP for Policy Synthesis}
+
+\smallskip
+\marginanno{\Tschema}{\#05}{%
+  \textit{For candidate linear policy $\mathbf{u}=K\mathbf{x}$, formulate
+  exponential stability as the LMI:
+  $A_{\mathrm{cl}}^\top P A_{\mathrm{cl}} - \alpha P \preceq 0$.}}
+
+\smallskip\noindent
+\Telab
+\textit{Formulate state and control constraints as LMIs using the estimated
+Lipschitz constant $L$ to bound worst-case deviation, ensuring
+$\mathbf{x}_k\!\in\!\mathcal{X}$ and $\mathbf{u}_k\!\in\!\mathcal{U}$
+hold with high probability.}
+
+\smallskip
+\marginanno{\Treframe}{\#06}{%
+  \textit{If infeasible, incrementally relax the stability decay rate
+  $\alpha$ or the constraint set until a solution is found.}}
+
+\end{mdframed}
+
+\medskip
+\noindent
+\textbf{\small INFER} {\small (forward / open ideation)}
+
+\smallskip
+\begin{mdframed}[
+  linecolor=violet!45, linewidth=1.2pt, backgroundcolor=violet!3,
+  innerleftmargin=9pt, innerrightmargin=9pt,
+  innertopmargin=7pt, innerbottommargin=7pt,
+  skipabove=2pt, skipbelow=4pt]
+
+\noindent\textbf{\small \S01 — Hypothesised Breakthrough}
+
+\smallskip\noindent
+\Thyp
+\textit{The target paper likely proposes a Gaussian process dynamics model
+with model predictive control for safe real-time control under uncertainty,
+with theoretical guarantees on constraint satisfaction.}
+
+\smallskip
+\marginanno{\Tschema}{\#01}{%
+  \textit{The system combines a GP dynamics model with chance-constrained MPC
+  using sparse GPs and linearisation for computational tractability.}}
+
+\bigskip\noindent\textbf{\small \S02 — Idea Formulation}
+
+\smallskip\noindent
+\Tschema
+\textit{Formulate the stochastic MPC:
+minimise $\mathbb{E}[\sum c(\mathbf{x}_t,\mathbf{u}_t)]$ subject to
+$\Pr(\mathbf{x}_t\!\in\!\mathcal{X})\!\geq\!1-\delta$ at each step,
+using GP predictions to propagate uncertainty.}
+
+\smallskip
+\marginanno{\Tquest}{\#02}{%
+  \textit{Open Question: Should GP uncertainty be propagated through the full
+  horizon (exact, expensive) or via moment matching at each step
+  (approximate, tractable)?}}
+
+\smallskip
+\marginanno{\Tquest}{\#03}{%
+  \textit{Risk: Sparse GP approximations may underestimate variance in
+  out-of-distribution regions.
+  Mitigate by maintaining a safety buffer $\delta'\!<\!\delta$.}}
+
+\bigskip\noindent\textbf{\small \S03 — Modelling}
+
+\smallskip\noindent
+\Telab
+\textit{Design a collapsed variational Bayes or sparse Gibbs sampler
+integrating stochastic EM steps for alignment and topic inference.
+Implement discriminative weight updates using a tuning set.}
+
+\smallskip
+\marginanno{\Treframe}{\#04}{%
+  \textit{Contingency: If full joint modelling proves intractable, adopt a
+  two-stage pipeline --- first align via topic-aware methods, then train
+  weighted models on aligned units.}}
+
+\end{mdframed}
+
+% ----------------------------------------------------------------
+% Summary
+% ----------------------------------------------------------------
+\subsubsection*{Summary}
+
+\noindent
+The annotated excerpts and aggregate statistics together reveal a consistent
+structural contrast between the two supervision regimes:
+
+\begin{itemize}[leftmargin=1.6em,itemsep=3pt,topsep=3pt]
+  \item \textbf{Target plans are schema-first.}
+        Formal representational schemas (Slim Module specification;
+        LMI stability condition) are established \emph{before} the central
+        hypothesis, grounding claims in concrete mathematical objects.
+        Infer plans state the hypothesis first and construct the schema
+        incrementally as justification.
+
+  \item \textbf{Infer plans are richer in reflection.}
+        Two to three explicit Questioning / Risk annotations appear per major
+        section, surfacing open design choices and failure modes before
+        committing to a direction.
+        Target plans concentrate questioning at stage transitions,
+        using it as a decision gate rather than a speculative probe.
+
+  \item \textbf{Target plans close sections with grounded artefacts.}
+        Each major section ends with a concrete checkpoint
+        (a trained teacher model; an LMI formulation; an edge-device
+        latency measurement), whereas Infer plans tend to close with
+        forward-looking open questions deferring artefact creation.
+
+  \item \textbf{The gap is domain-dependent.}
+        Formal domains (RL Safety, data poisoning) show the largest
+        Target advantage; open-ended generative tasks (Image/Topics)
+        yield near-parity, where both plans produce rich,
+        high-quality sensemaking sequences.
+\end{itemize}

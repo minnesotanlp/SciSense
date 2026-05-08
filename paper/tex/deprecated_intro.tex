@@ -1,0 +1,64 @@
+\section{Introduction}
+
+Scientific novelty is often treated as an output: new hypotheses, new methods, new results.
+In practice it is produced by a \emph{procedure}.
+Researchers traverse a constrained space of prior work, reconcile partially compatible ideas, and make a sequence of commitments (problem framing, assumptions, representations, evaluation criteria) that transform existing ingredients into something that did not previously exist.
+If we want to understand and eventually build reliable AI systems that assist or emulate scientific work, we need to study that procedure directly.
+The goal is not only to produce plausible research output, but to recover the stepwise logic by which novelty is constructed from evidence.
+
+A natural trace of this procedure is the citation neighborhood of a paper.
+Citations are not just metadata; they are a compact, human-authored record of intellectual dependencies and design choices.
+They capture which methods were adopted, which limitations were inherited, which adjacent ideas were considered relevant, and which empirical or conceptual gaps remained open.
+This observation motivates a reverse-engineering lens on scientific work:
+\emph{given only the cited literature, can we infer the research trajectory that produced the contribution?}
+More broadly, can models learn a transferable representation of how researchers make progress that is grounded in the same evidence researchers actually used?
+
+Recent progress in large language models (LLMs) has expanded what we can automate, including summarization, retrieval-augmented synthesis, tool-using agents, and end-to-end report generation.
+Yet current evaluations typically bundle many skills (search, ranking, synthesis, formatting, attribution, tool execution) into a single score.
+This makes it difficult to determine whether models have learned procedural sensemaking or are producing fluent narratives that satisfy surface-level rubrics.
+This distinction matters.
+Scientific planning is precisely where coherent and novel-sounding text can be procedurally unmoored from the literature.
+A controlled setting that isolates planning from execution is therefore essential if we want to characterize and improve the mechanisms that generate novelty.
+
+We propose \emph{citation-conditioned research trajectories} as that controlled primitive.
+We frame research trajectories as a spectrum \dk{Add label and reference for the novelty-axis figure, e.g.\ \texttt{\textbackslash label\{fig:novelty\_axis\}} in the figure environment, and replace the \texttt{\textbackslash ref\{fig:novelty\_axis\}} below with the correct label once the figure is finalized.} defined by how strongly generation is constrained by known outcomes.
+At one end is \textbf{open-ended exploration}, which proposes plausible new directions grounded in a citation set.
+At the other end is \textbf{targeted reconstruction}, which infers a trajectory that plausibly led from the cited works to a specific paper, without access to the paper itself at test time.
+Both settings require grounding in the same evidence---the cited neighborhood---but they differ in how supervision shapes the procedural scaffold.
+Exploration emphasizes breadth of possible futures, while reconstruction emphasizes accountable, stepwise commitments consistent with a real outcome.
+
+To study this spectrum at scale, we introduce a dataset of approximately \textbf{100K} citation-conditioned research trajectories derived from S2ORC \citep{s2orc}.
+Each example begins with a target paper's citation neighborhood and is paired with a structured trajectory generated under one of two modes.
+In \textbf{targeted reconstruction}, a teacher model is additionally given the target paper summary during data generation and is instructed to reconstruct a plausible research process that leads to the paper.
+In \textbf{inferred planning}, the teacher is given only the cited-paper summaries and must propose credible next directions grounded in the neighborhood.
+Importantly, when we train student models, the target paper and all summaries are withheld from the model input.
+Students must learn to generate trajectories from cited-paper context alone.
+This makes the task a direct probe of whether a model can internalize a research procedure rather than memorize a particular paper's content.
+
+We distill these trajectories from a large teacher model into smaller open models via supervised fine-tuning, producing models specialized for inferred planning, targeted reconstruction, or both.
+This setup lets us ask a concrete question about scientific novelty:
+Does removing constraints---by explicitly training for exploration---increase novelty and diversity?
+Or can tighter procedural supervision produce broader exploration by preventing template-like generations?
+
+\begin{figure*}[t]
+    \centering
+        \includegraphics[width=0.95\textwidth,trim=10 30 30 70,clip]{imgs/Methods.pdf}
+            \caption{In \textbf{Stage 1}, we take a large number of papers from the \textsc{S2orc} \cite{s2orc} corpus and summarize them with Qwen3-235B-A22B \cite{yang2025qwen3technicalreport}. In \textbf{Stage 2}, we create two separate trajectories for each considered paper: (a) The ``Target'' trajectory uses both a summary of a given paper along with summaries of the papers cited by that given paper to produce a plausible trajectory describing how the given paper could have been created given the cited papers. (b) The ``Infer'' trajectory uses the Cited Papers only from a given paper and attempts to create a plausible research trajectory from them. Finally, in \textbf{Stage 3}, we use the collected Target Trajectories and Infer Trajectories to train three smaller language models (one for each potential combination of the datasets). These models are trained using full cited papers as the input context, along with the trajectories as output tokens for supervised fine-tuning. We train a set of different smaller models from Qwen3 \cite{yang2025qwen3technicalreport}, Gemma3 \cite{team2025gemma3} and Llama3 \cite{llama3}.}
+                \label{fig:pipeline_overview}
+                \end{figure*}
+
+                Our experiments reveal a consistent and counterintuitive result.
+                Models trained on the more constrained targeted-reconstruction trajectories generate outputs that are \emph{more} novel and \emph{more} diverse than models trained explicitly for inferred exploration.
+                Furthermore, these target trajectories lead to higher plan quality according to manual annotation and show a relative performance increase in paper generation for a selected sample of computer science tasks.
+
+                \paragraph{Contributions.}
+                More concretely, our contributions are:
+                \begin{itemize}
+                    \item \textbf{A reverse-engineering framing of scientific procedure:} we operationalize research as citation-conditioned trajectory generation, making \emph{how} novelty is produced measurable under controlled information constraints.
+                        \item \textbf{A large-scale dataset:} we construct $\sim$100K citation-conditioned research trajectories spanning inferred (forward) and targeted (reconstructive) modes derived from S2ORC \citep{s2orc}.
+                            \item \textbf{A distillation study of procedural sensemaking:} we transfer teacher-generated trajectories into smaller models that must plan using cited-paper context alone, enabling controlled comparisons across supervision regimes.
+                                \item \textbf{An evaluation suite for research trajectories:} we measure (i) the diversity of generations, (ii) human judgements of plan quality, (iii) LLM judgments of plan quality, and (iv) a comparison of the two methods when utilized for producing scientific research on computer science problems.
+                                \end{itemize}
+
+                                Taken together, our results support a broader hypothesis: placing more emphasis on the ideation process---via structured, grounded trajectory supervision---yields more novel ideas that correlate better with downstream research success.
+                                

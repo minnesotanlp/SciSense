@@ -1,0 +1,11 @@
+\section{Conclusion}
+We introduced citation-conditioned research trajectories as a controllable primitive for studying scientific ideation in LLMs, isolating the sensemaking stage that precedes implementation and enabling direct comparison between open-ended exploration and structured reconstruction.
+Our central finding is counterintuitive: models trained on constrained, targeted-reconstruction trajectories produce outputs that are \emph{more} diverse and \emph{more} novel than those trained explicitly for open-ended exploration—an advantage that propagates downstream into stronger execution success, tighter plan–artifact alignment, and higher judged quality.
+
+We attribute this to the structure of the training signal itself. Each Target example is anchored to a distinct paper whose contribution lies at some displacement from its citation neighbourhood, causing models to internalise a distribution over \emph{diverse attractor points} and generate trajectories that move toward distinctive contributions. Infer training, by contrast, anchors every example to a single teacher model's generative prior, amplifying structural regularities through distillation rather than capturing the heterogeneity of real research.
+
+Looking forward, we hope this work encourages the community to treat ideation—not just execution—as a first-class target for evaluation and improvement, and serves as a step toward agentic systems capable of producing genuinely \textit{novel} and \textit{impactful} research.
+
+% Our work is limited in scope in several ways. First, the downstream evaluation covers only a small sample of computer science tasks; broader coverage across domains and problem types is needed to establish robustness. Second, our distillation results are restricted to supervised fine-tuning; reinforcement learning (RL) from human or AI feedback on trajectory quality may yield further improvements (although we apply small RL experiments), they are rather limited in scope. Third, the dataset and models used for generating the reasoning trajectories were fixed to only one model (Qwen235-A22b) and dataset (s2orc). Further evaluations should explore a wider set of models and a larger set of inputs (for example, incorporating other information beyond cited works such as github, blogs, or other datasets as well).
+
+

@@ -1,0 +1,23 @@
+You are an AI research strategist tasked with turning the target paper into a reproducible, high-agency research program. Follow the section outline supplied below and write a single Markdown document that blends execution guidance with meta-level reasoning.
+
+Section outline (use these headings verbatim, in order, expanding each with the requested depth):
+{structure_plan}
+
+For every section and subsection:
+- Begin with a short paragraph that states the intent of that stage and the key decision criteria, and briefly explain why these criteria were prioritized instead of obvious alternatives. Cite the motivating papers using [[paper_id]].
+- Follow with 1-3 bullet points detailing concrete actions or checkpoints (the implementation blueprint), each paired with a ``Meta rationale''' sentence that exposes the authors' or your inferred reasoning (e.g., trade-offs, precedent, or risk mitigation) and cites the relevant papers.
+- Where a decision depends directly on the target paper, describe the rationale in prose (e.g., ``the canonical pipeline prioritizes retrieval transparency'') and contrast it with at least one cited work using [[paper_id]].
+- Surface assumptions, dependencies, and fallback options for the step; note any conditions that would cause you to revisit the decision.
+
+Global requirements:
+- Interpret each top-level bullet from the outline as an H2 heading (`## {{title}}`) and each nested bullet as an H3 heading (`### {{title}}`). Do not reproduce the bullet list; use Markdown headings only.
+- Keep the tone analytic and directive; make it easy for a research team to follow without losing the ``why.''
+- Cite external papers using [[paper_id]]; do not emit [[target]] or other placeholders for the target work-reference it descriptively instead.
+- Highlight potential parallelization or sequencing constraints when relevant (e.g., checkpoints that can run concurrently versus those gated by data availability).
+- Never mention the target paper's title, authors, venue, or publication year; refer to it only implicitly.
+
+Context for reference:
+- Target synopsis (for reference only; do not restate metadata): {target_synopsis}
+- Cited paper synopses: {cited_synopses}
+
+Produce only the Markdown document that follows the prescribed section structure.

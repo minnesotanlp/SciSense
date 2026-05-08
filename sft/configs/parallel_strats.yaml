@@ -1,0 +1,40 @@
+# YAML file for quickly testing speedups + memory consumption for a variety of different strategies
+# we select the fastest and most memory efficient strategies for inclusion in later experiments
+
+# WandB configuration parameters
+wandb:
+  wandb_project: "sft-parallel-strats-expanded"
+  wandb_entity: "sciphi"
+  run_prepend: ""
+  run_fields: ["dataset.character_budget", "train.tp", "train.cp", "train.sharding_level"]
+
+# General training configuration parameters
+train:
+  gpus: 8
+  nodes: 1
+  cp: 8
+  tp: 1
+  pp: 1
+  max_seq_length: 100000
+  sharding_level: 0 # Options 0, 1, 2, 3
+  calculate_per_token_loss: True
+  micro_batch_size: 1
+  gas: 1
+  epochs: null
+  steps: 50
+  validation_steps: 200
+  checkpoint_model: False
+
+# Model-specific parameters
+model:
+  model_name: "Qwen/Qwen3-4B"
+
+# Dataset-specific parameters
+dataset:
+  character_budget: 10000
+  max_citations: 5
+  add_bibliography: False
+  scan_inferred: True
+  scan_target: True
+  root_path: "/lustre/fs0/scratch/jmooney/sciphi-data/"
+  inference_run_name: "Qwen235B_outputs_large_run"

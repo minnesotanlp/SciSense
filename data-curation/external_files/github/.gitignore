@@ -1,0 +1,16 @@
+/peS2o/
+/.venv/
+/devcontainer/
+.env
+.devcontainer/
+.ipynb_checkpoints/
+.python-version
+.ipynb_checkpoints/
+main.py
+pyproject.toml
+uv.lock
+dataset/
+../.ipynb_checkpoints
+logs/
+analytics/
+get_ai_papers.ipynb

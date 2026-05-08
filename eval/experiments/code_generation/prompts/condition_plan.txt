@@ -1,0 +1,13 @@
+Create a runnable research repository and a concise workshop-style paper draft from the generated research plan and cited-work context below.
+
+The repository should contain code, clear run instructions, and any lightweight synthetic or fixture data needed for smoke execution. The paper draft should explain the motivating prior work, proposed method, experiment setup, expected results, limitations, and citation-grounded claims.
+
+## Condition
+{condition}
+
+## Generated research plan
+{research_plan}
+
+## Cited-work context
+{cited_context}
+

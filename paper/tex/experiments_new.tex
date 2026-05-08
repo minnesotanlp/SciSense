@@ -1,0 +1,777 @@
+% ================= EXPERIMENTS (REVISED) =================
+\vspace{-3mm}
+\section{Experiments}
+\label{main_sec:experiments}
+\vspace{-3mm}
+
+We evaluate the effectiveness of sensemaking trajectories from two perspectives: (1) \textbf{upstream evaluation}, which examines the characteristics of the generated research trajectories alone, and (2) \textbf{downstream evaluation}, which assesses whether frontier agents can produce meaningful artifacts (\eg code, papers) given these generated trajectories (Figure~\ref{fig:eval_pipeline}). 
+
+\begin{wraptable}{r}{0.4\textwidth}
+\vspace{-2mm}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Split} & \textbf{\Infer} & \textbf{\Target} & \textbf{Total} \\
+\midrule
+Train      & 50K & 50K & 100K \\
+Validation & 5K  & 5K  & 10K \\
+Test       & 5K  & 5K  & 10K \\
+\midrule
+Total      & 60K & 60K & 120K \\
+Avg. length (tok.) & 2031 & 2918 & 2475 \\
+Avg. cited refs.   & 5.32 & 4.39 & 4.86 \\
+Avg. cited. neigh.   & --   & --   & 7.78 \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+\caption{\datasetName statistics}
+\label{tab:framework_dataset_stats_main}
+\vspace{-10pt}
+\end{wraptable}
+
+We investigate the following research questions: \textbf{RQ1. (Section \ref{sec:quality})} Does grounding in sensemaking principles improve the quality of generated research trajectories? \textbf{RQ2. (Section \ref{sec:diversity})} Do open-ended, ideation-driven trajectories yield more diverse research directions than reconstruction-oriented trajectories? \textbf{RQ3. (Section \ref{sec:downstream_eval})} Do sensemaking-based research trajectories enable coding agents to produce higher-quality downstream artifacts?
+
+
+
+%our approach support full paper generation guided by the generated plans? 
+%How does scientific creativity differ between \Infer and \Target trajectories? 
+% \textbf{RQ3.} To what extent do our plans adhere to sensemaking principles? 
+% \textbf{RQ5.} How well do our results generalize, and what characteristics do they exhibit?
+
+% We test the general effects of the sensemaking procedure on creating research trajectories as well as the effects these trajectories have on downstream artifacts. In particular, we examine the following research questions: \textbf{RQ1.} Can we increase the quality of generated trajectories; \textbf{RQ2.} What occurs to scientific creativity in the research trajectories between Inferred vs.\ Targeted; \textbf{RQ3.} How well do our plans adhere to sensemaking; \textbf{RQ4.} Can we utilize our approach for full paper generation guided with generated plans; and \textbf{RQ5.} How well do our results generalize and what do they look like?
+
+
+
+% \subsection{SciSense Dataset and Experimental Details}
+%We make the framework setup explicit here - along with a brief description of the datasets and models produced in greater detail. 
+\subsection{Experimental Setup}
+The finalized \datasetName release contains 120{,}000 citation-conditioned trajectories in total, evenly split between \Infer and \Target, with matched 50k/5k/5k train/validation/test partitions per condition. At the dataset level, Table \ref{tab:framework_dataset_stats_main} shows \Infer trajectories are shorter and cite slightly more papers on average, while \Target trajectories are longer and more reconstructive. 
+%We distill these trajectories into eight open-weight backbones spanning the Qwen3, Gemma-3, and Llama-3 families; each backbone is fine-tuned under \Target, \Infer, and \Both supervision, while the corresponding undistilled checkpoint serves as the \None baseline. 
+\None denotes the undistilled checkpoint, \ie the model without trajectory-based supervision, and serves as our baseline.
+All SFT models are trained for one epoch with Adam, a learning rate of $10^{-5}$, a cosine schedule, and a maximum context length of approximately 16k tokens.
+
+\subsection{RQ1: Producing Higher Quality Research Plans}
+\label{sec:quality}
+
+\textbf{Manual Annotations.}
+We provide an initial analysis of research trajectories by manual annotation and compare these to LLM-as-Judge annotations in order to validate that our judge may serve as a proxy for scaled up evaluations in the following sections. To this end, three graduate-level annotators with prior experience evaluating large language model outputs independently reviewed a balanced sample of 100 generated trajectories drawn uniformly across conditions of (\Infer, \Target, \None, \Both) derived from the available distilled models. Annotators were given the same written instructions and rubric definitions as the LLM-as-Judge. The rubric scores Novelty, Significance, Grounding, Soundness, Methodological Rigor, Feasibility, Overall Sensemaking, and Clarity on a 1-5 scale. The LLM-as-Judge is chosen as Qwen3.5-35B-A3B-FP8.
+
+
+\begin{wrapfigure}[17]{r}{0.55\textwidth}
+  \vspace{-4mm}
+  \centering
+  \includegraphics[width=\linewidth]{imgs/q32_rubric_scores.pdf}\vspace{1mm}
+  \caption{\Target models provide higher quality research trajectories than other models of the equivalent family (Qwen3-32B) across nearly all judged categories. \Infer models are more strongly grounded in the prior work.}
+  \label{fig:q32-rubric}
+\end{wrapfigure}
+
+We measured inter-annotator agreement using Krippendorff's $\alpha$, and report per-rubric item $\alpha$ values as well in Table \ref{tab:krippendorff_alpha}. We find general agreement both between human annotators as well as between the human annotators and the judge itself - thus supporting that the judge can serve as a proxy evaluator for experiments in the following sections.
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{lccccccccc}
+\toprule
+Model & Nov. & Sig. & Grnd. & Sound. & Meth. & Feas. & Sense. & Clar. & Overall \\
+\midrule
+Krippendorff's $\alpha$ (no judge)
+& 0.684
+& 0.749
+& 0.548
+& 0.728
+& 0.752
+& 0.796
+& 0.612
+& 0.736
+& 0.701 \\
+
+Krippendorff's $\alpha$ (w/judge)
+& 0.656
+& 0.766
+& 0.507
+& 0.716
+& 0.773
+& 0.763
+& 0.594
+& 0.745
+& 0.690 \\
+\bottomrule
+\end{tabular}
+\caption{Inter-annotator agreement (Krippendorff's $\alpha$) across rubric dimensions. We compare agreements between human annotators alone (top) and human annotators along with an LLM-as-Judge (bottom), providing evidence for using the LLM-as-Judge in later evaluations.}
+\label{tab:krippendorff_alpha}
+\end{table}
+
+
+
+
+
+% Figure~\ref{fig:ablation_scatter} provides an ablation meant to further bolster this point: \Target trajectories result in improvements over \Infer outputs and also show that increasing the dataset size results in better performance along both axes. This result also demonstrates that simple few-shot prompting does not sufficiently improve output quality - in fact, it degrades diversity when more context is added and only marginally improves output quality. In other words, prompting alone does allow for reaching similar performance gains and increasing dataset size improves results
+
+
+
+
+% ...
+
+
+
+
+
+% \begin{wrapfigure}[17]{r}{0.5\columnwidth}
+%   \centering
+%   \vspace{-5mm}
+%   \includegraphics[width=\linewidth]{imgs/entropy_vs_judge.pdf}
+%   \vspace{-8mm}
+%   \caption{As }
+%   \vspace{-8pt}
+%   \label{fig:category_entropy}
+% \end{wrapfigure}
+\textbf{Scaled Evaluations.}
+Given judge validation, we scale our results across all distilled models to determine which show the greatest improve in quality (Appendix \ref{app:llm_as_judge} shows the full results). Figure \ref{fig:q32-rubric} shows the results of these judge scores - normalized to a comparison against the "None" model outputs for SciSense-LM-32B. We find that \Target models lead to a higher quality overall and across most measures while \Infer models lead to the most improvements on the \textit{Grounding} of the paper to previously cited works. These results hold across all model families considered during for distillation (Table \ref{tab:rubric_scores_models_extended}).
+
+% We evaluate trajectory quality using Qwen3.5-35B-A3B-FP8 as a judge
+% model, applying the same eight-item rubric used as the reward signal
+% during RL training (\S\,\ref{sec:rl_details}).
+% The rubric scores Novelty, Significance, Grounding, Soundness,
+% Methodological Rigor, Feasibility, Sensemaking, and Clarity on a 1--5
+% scale.
+% Scores are computed per-trajectory and averaged within each
+% model-family $\times$ condition cell.
+% The full rubric text and scoring protocol are in
+% Appendix~\ref{app:rubric}.
+
+% \textbf{Using More Diverse Citations to Produce Higher Quality Trajectories}
+
+% To study how topical diversity affects plan quality, we partition the input cited papers from S2orc into eight coarse subject categories (AI, physics, chemistry, etc.) and construct retrieval sets with controlled mixtures over those categories. More specifically, we start with all papers from a single class, then introduce papers from other classes to gradually increase the entropy over paper classes used for generating the given research trajectories. Going left to right in Figure \ref{fig:category_entropy}, we are therefore creating more complex mixtures of papers that get further from one would expect to see in actual research (e.g. having an even mix among AI, physics, chemistry, biology, etc. is highly unlikely for a research paper). Repeating this process across different entropy levels yields the quality--entropy curves shown in Figure~\ref{fig:category_entropy}, which summarize how increasing subject-matter heterogeneity changes downstream planning performance.
+
+
+\textbf{Using Reinforcement Learning to Produce Higher Quality Trajectories} Applying post-training to Q32-Both (using the judge prompt directly with the reward model), we find modest, but consistent gains: improvements occur over the non-RL model on all eight rubric dimensions (Overall: 2.51\,$\to$\,2.53), and Q4-I-Both-RL shows a comparable pattern (Overall: 2.40\,$\to$\,2.42). Full RL implementation details and per-are in Appendix~\ref{app:rl_training}.
+
+
+
+
+
+
+
+% ================= 4.1  DIVERSITY =================
+\subsection{RQ2: Scientific Creativity of Generated Research Trajectories}
+\label{sec:diversity}
+
+In order to produce more creative research trajectories, it is necessary for the outputs to simultaneously be more diverse and higher quality. A key prediction of our hypothesis is that backward-reconstruction supervision should \emph{decrease}, not increase, output diversity. We test this with four complementary metrics computed over repeated sampling from our distilled models. For all diversity experiments, each model generates five trajectories per citation set over 100 held-out citation sets from our test partition.
+\begin{wrapfigure}[19]{r}{0.45\textwidth}
+    \centering\vspace{1mm}
+    \includegraphics[width=0.45\textwidth]{imgs/ablation_diversity_vs_judge.pdf}\vspace{0mm}
+    \caption{Diversity-vs-Quality across SciSense Distilled models (dataset size trained on in parentheses). \Target distilled approach outperforms the other models across both metrics.}
+    \label{fig:ablation_scatter}
+\end{wrapfigure}
+
+\textbf{Metrics.}
+We compute a set of metrics that either directly or indirectly measure diversity (Self-BLEU, Full Embeddings, BertScore, Sentence Mover's Distance). Full results and mathematical definitions of each metric are in Appendix~\ref{app:diversity}. All figures in the main body only use Full Embeddings - comparing average pairwise similarities for repeated model generations of research trajectories over the same citation set.
+
+
+
+\textbf{Results.}
+We find that \Target models consistently achieve the highest diversity across \textit{every} metric in \textit{every} model family tested - a pattern which held across all eight families (Appendix \ref{app:diversity}). Moreover, as demonstrated in Figure \ref{fig:ablation_scatter}, not only do \Target models achieve higher Quality outputs, they also show higher diversity in their generations than comparable models and approaches at the same time. In other words, the extra supervision and structure of the \Target-based approach results in both higher quality and more diversity.
+
+
+
+% \textbf{Quality--Diversity Tradeoff.}
+
+% \begin{wrapfigure}[19]{r}{0.5\textwidth}
+%     \centering\vspace{-2mm}
+%     \includegraphics[width=0.48\textwidth]{imgs/ablation_diversity_vs_judge.png}
+%     \caption{Average Diversity and Quality Scores across a set of SciSense Distilled models (all with Qwen3-32B as the original model). We note that the \Target distilled approach outperforms the other models across both Quality and Diversity.}
+%     \label{fig:ablation_scatter}
+% \end{wrapfigure}
+% A natural concern is that the diversity gains from Target supervision might come at the expense of quality, or vice versa. Figure~\ref{fig:overview}(b) addresses this directly: plotting individual trajectories from Qwen3-32B by manual annotation quality ($x$-axis) and embedding-based diversity ($y$-axis), Target trajectories occupy the upper-right quadrant, \emph{dominating} Infer on both dimensions simultaneously rather than trading one off against the other. This finding---that tighter procedural supervision yields both better \emph{and} more varied outputs---is the central empirical result of this work.
+
+% \begin{table}[t]
+% \centering
+% \small
+% \setlength{\tabcolsep}{5pt}
+% \renewcommand{\arraystretch}{1.12}
+% \caption{Diversity metrics for four representative model families.
+% $\downarrow$: lower is more diverse; $\uparrow$: higher is more diverse.
+% Bold indicates the most diverse condition per column within each family.
+% Full results across all eight families in Appendix~\ref{app:full_diversity}.}
+% \label{tab:diversity_condensed}
+% \begin{tabular}{llcccc}
+% \toprule
+% \textbf{Family} & \textbf{Cond.} & \textbf{Self-BLEU\,$\downarrow$} & \textbf{Embed.\,$\downarrow$} & \textbf{BERT\,$\uparrow$} & \textbf{SMS\,$\uparrow$} \\
+% \midrule
+% \multirow{4}{*}{Q32}
+% & None   & 0.244 & 0.932 & 0.348 & 0.245 \\
+% & Infer  & 0.292 & 0.872 & 0.342 & 0.232 \\
+% & Both   & 0.223 & 0.842 & 0.366 & 0.266 \\
+% & Target & \textbf{0.156} & \textbf{0.778} & \textbf{0.391} & \textbf{0.303} \\
+% \midrule
+% \multirow{4}{*}{Q4-I}
+% & None   & 0.183 & 0.926 & 0.358 & 0.267 \\
+% & Infer  & 0.234 & 0.862 & 0.355 & 0.262 \\
+% & Both   & 0.210 & 0.828 & 0.376 & 0.284 \\
+% & Target & \textbf{0.150} & \textbf{0.762} & \textbf{0.405} & \textbf{0.315} \\
+% \midrule
+% \multirow{4}{*}{L3.1-70B-I}
+% & None   & 0.198 & 0.912 & 0.340 & 0.238 \\
+% & Infer  & 0.223 & 0.838 & 0.335 & 0.225 \\
+% & Both   & 0.176 & 0.804 & 0.360 & 0.260 \\
+% & Target & \textbf{0.132} & \textbf{0.736} & \textbf{0.388} & \textbf{0.300} \\
+% \midrule
+% \multirow{4}{*}{G3-27B-I}
+% & None   & 0.205 & 0.918 & 0.344 & 0.242 \\
+% & Infer  & 0.236 & 0.848 & 0.339 & 0.229 \\
+% & Both   & 0.184 & 0.816 & 0.363 & 0.264 \\
+% & Target & \textbf{0.139} & \textbf{0.748} & \textbf{0.392} & \textbf{0.304} \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+
+% ================= 4.2  QUALITY =================
+
+% ================= 4.3  SENSEMAKING STRUCTURE =================
+
+
+% \begin{table}[t]
+% \centering
+% \small
+% \setlength{\tabcolsep}{8pt}
+% \caption{%
+%   Per-stage annotation frequency (\%) averaged over 1,000 domain pairs.
+%   $\Delta$\,=\,Target$-$Infer; positive values favour Target (\textbf{bold}).}
+% \label{tab:stage_stats_main_perturbed}
+% \begin{tabular}{lrrr}
+% \toprule
+% Stage            & Target & Infer & $\Delta$ \\
+% \midrule
+% Foraging         & \textbf{12.0} & 8.3  & $\mathbf{+3.7}$ \\
+% Shoebox          & 7.6  & \textbf{8.9}  & $-1.3$ \\
+% Schema           & \textbf{21.4} & 17.2 & $\mathbf{+4.2}$ \\
+% Hypothesis       & 9.2   & \textbf{13.6} & $-4.4$ \\
+% Elaboration      & \textbf{16.7} & 15.0 & $\mathbf{+1.7}$ \\
+% Questioning      & 9.3   & \textbf{9.5} & $-0.2$ \\
+% Reframing        & 5.2   & \textbf{6.8}  & $-1.6$ \\
+% Presentation     & 18.6  & \textbf{20.7} & $-2.1$ \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+\subsection{RQ3: Using Plans for Full Research Generation}
+\label{sec:downstream_eval}
+
+% --- Downstream Evaluation section (paste into your main .tex) ---
+% Requires: \usepackage{graphicx}, and downstream_eval.pdf in the figure path.
+
+\begin{figure}
+    \centering\vspace{-2mm}
+    \includegraphics[width=0.8\linewidth]{imgs/downstream_eval.pdf}\vspace{-3mm}
+    \caption{When paired with a coding agent, \textit{SciSense-LM} trajectories (ours)  produce better code and research artifact outputs when compared to simpler prompting methods (Baselines). Further, \Target approaches in our framework are better than \Infer, \Both or \None} \vspace{-2mm}
+    \label{fig:downstream_eavl}
+    \vspace{-1mm}
+\end{figure}
+
+To evaluate downstream impact, we provide each method’s generated trajectory to a coding agent (\texttt{gpt-5.3-codex high}) that produces a runnable repository and a short workshop-style paper from the same cited-work context. We compare four distilled variants (\None, \Target, \Infer, \Both) of \texttt{Qwen3-32B} against two baselines—\textbf{No-Plan} (raw cited papers only) and \textbf{Direct-Prompt} (raw cited papers coupled with human produced prompt)—as well as an \textbf{Upper-Bound} (teacher-model trajectories from \texttt{Qwen3-235B}). We assess three aggregate criteria averaged over five cited-work sets: \emph{Executability}, \emph{Scientific Grounding}, and \emph{Downstream Utility}. The metrics used are LLM-as-Judge evaluations. Further details are presented in Appendix \ref{app:downstream_eval}. As shown in Figure~\ref{fig:overview_c}, all distilled variants outperform both baselines across every dimension, with the largest gains in scientific grounding and consistent improvements in executability and utility. These results indicate that distilled trajectory conditioning creates higher-quality paper artifacts and repositories than either unstructured inputs or zero-shot planning - and further demonstrates that the \Target approach is again the most reasonable for producing the highest quality research output, as compared to the \Infer approach. 
+
+
+\vspace{-2mm}
+\subsection{Further Analysis of Sensemaking-based Research Trajectories}
+% \subsection{Preliminary Investigations}
+% \subsubsection{Qualitative Comparison}
+% \label{sec:qual_comparisons}
+
+
+
+
+\begin{wrapfigure}[19]{r}{0.44\columnwidth}
+\vspace{-3mm}
+\centering
+\includegraphics[width=\linewidth]{imgs/per_stage_annotation_frequency.pdf}
+\vspace{-4mm}
+\caption{Per-stage annotation frequencies across the eight sensemaking stages for Target and Infer trajectories.}
+\vspace{-6mm}
+%Target and Infer trajectories differ because they follow distinct sensemaking arcs across stages.}
+\label{fig:sensemaking_arcs}
+\vspace{-4mm}
+\end{wrapfigure}
+
+
+% \subsubsection{Grounded Evaluation with Sensemaking}
+% \label{sec:sensemaking_eval}
+
+% \textbf{Grounded Evaluation with Sensemaking.}
+% We annotate plans at the sentence level across the eight stages of the
+% Pirolli--Russell sensemaking framework:
+% Foraging, Shoebox, Schema, Hypothesis, Elaboration, Questioning, Reframing, and Presentation. We accomplish this by directly feeding in the trajectories coupled with the original sensemaking paper \citep{pirolli2005sensemaking} in order to produce a lightweight evaluation. 
+
+% \textbf{Stage Distributions.}
+
+\textbf{Sensemaking Stage Distributions.}
+We examine trajectories by determining how much time they spend in each of the stages from Table \ref{main_tab:sensemaking_stages}. Figure~\ref{fig:sensemaking_arcs} presents the per-stage annotation frequencies across the eight stages of the sensemaking principles, averaged over 1K generated research trajectories from each of \modelName-32B-Target and \modelName-32B-Infer. Overall, Target plans concentrate effort in the constructive middle stages: Schema ($+4.2\%$ over Infer) and Foraging ($+3.7\%$), consistent with the backward-reconstruction objective, which rewards building and filling coherent representational structures. Elaboration also favours Target ($+1.7\%$). Infer plans allocate more to Hypothesis ($+4.4\%$) and Presentation ($+2.1\%$), reflecting the open-ended ideation setting where the model must generate and interrogate claims without a known target.
+
+
+
+\textbf{Case Study.}
+As shown in Figure~\ref{fig:framework-comparison}, we compare \Target and \Infer trajectories generated from the same face-attribute citation neighborhood, revealing distinct patterns: the \Target trajectory is more schema-first and artifact-grounded, whereas the \Infer trajectory begins with a high-level hypothesis and explores a broader, more speculative design space. These findings indicate that the two supervision regimes lead to different reasoning patterns: \Target emphasizes early grounding in concrete datasets, constraints, and implementation details, whereas \Infer fosters hypothesis-driven exploration across a broader, more variable design space before settling on a concrete formulation.
+
+
+\begin{figure}[htbp]
+\centering\vspace{-5mm}
+
+\medskip
+\noindent
+\begin{minipage}[t]{0.48\linewidth}
+\footnotesize
+\textbf{\Target} {(reconstructive / paper-aligned)}
+\vspace{2pt}
+\begin{mdframed}[
+  linecolor=teal!50, linewidth=1.2pt, backgroundcolor=teal!3,
+  innerleftmargin=6pt, innerrightmargin=6pt,
+  innertopmargin=5pt, innerbottommargin=5pt,
+  skipabove=1pt, skipbelow=2pt]
+\noindent\textbf{\S01 — Problem Definition \& Scope}
+\vspace{2pt}\noindent
+\scalebox{0.7}{\Tforag}
+\textit{Rigorously define face attribute prediction under strict computational constraints, targeting real-world deployability.}
+Key criteria: quantifiable efficiency metrics, prioritised over broader facial-analysis tasks.
+\vspace{2pt}
+\marginanno{\scalebox{0.7}{\Tshoebox}}{\#01}{%
+  \textit{Define attribute set and source dataset as CelebA
+  (40 attributes: gender, age, smile, glasses, beard, bald).}
+  Ensures comparability with the 91.24\% accuracy claim.}
+\vspace{2pt}\noindent
+\scalebox{0.7}{\Tschema}
+\textit{Quantify constraints: ${<}0.5$M params
+(25$\times$ reduction), FLOPs ${<}50$M, memory ${>}87\%$ reduction.}
+Concrete, falsifiable goals from the paper's claims.
+\vspace{2pt}
+\marginanno{\scalebox{0.7}{\Tschema}}{\#03}{%
+  \textit{Slim Module:
+  Input $\to$ DW Conv $(k{\times}k)$ $\to$ BN $\to$ ReLU
+  $\to$ PW Conv $(1{\times}1)$ $\to$ BN $\to$ ReLU $\to$ Output.}
+  Mirrors the paper's description.}
+\vspace{2pt}\noindent
+\scalebox{0.7}{\Telab}
+\textit{Knowledge distillation: train ResNet-50 teacher on CelebA,
+then train Slim-Net student with cross-entropy + KL-divergence loss.}
+Transfers knowledge from powerful but inefficient model.
+\end{mdframed}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\footnotesize
+\textbf{\Infer} {(forward / open ideation)}
+\vspace{2pt}
+\begin{mdframed}[
+  linecolor=violet!45, linewidth=1.2pt, backgroundcolor=violet!3,
+  innerleftmargin=6pt, innerrightmargin=6pt,
+  innertopmargin=5pt, innerbottommargin=5pt,
+  skipabove=1pt, skipbelow=2pt]
+\noindent\textbf{\S01 — Hypothesised Breakthrough}
+\vspace{2pt}\noindent
+\scalebox{0.7}{\Thyp}
+\textit{A unified multi-task deep learning framework for facial
+attribute recognition in unconstrained environments,
+addressing attribute heterogeneity and label imbalance.}
+\vspace{2pt}
+\marginanno{\scalebox{0.7}{\Tschema}}{\#01}{%
+  \textit{Novelty: mixed objective optimisation with adaptive
+  loss re-weighting for joint learning without compromising
+  rare-label performance.}}
+\vspace{2pt}\noindent
+\scalebox{0.7}{\Telab}
+\textit{Architecture builds on a deep CNN backbone ---
+Inception-style or ResNeXt --- with shared and
+task-specific feature pathways.}
+\vspace{2pt}\noindent
+\scalebox{0.7}{\Tforag}
+\textit{Analyse facial attribute types by semantic scope
+(local vs.\ global) and distribution (balanced vs.\ imbalanced)
+to define task groups and design a modular network.}
+\vspace{2pt}
+\marginanno{\scalebox{0.7}{\Tquest}}{\#04}{%
+  \textit{Open Question: How to optimally partition the network for
+  maximal cross-task transfer without negative interference?}}
+\vspace{2pt}\noindent
+\scalebox{0.7}{\Tschema}
+\textit{CNN backbone with Inception or ResNeXt blocks.
+Mixed objective loss with domain-adaptive re-weighting.}
+\end{mdframed}
+\end{minipage}
+\medskip
+\vspace{-1em}
+\caption{Comparison of the \Target and \Infer trajectories for the same citation.}
+\label{fig:framework-comparison}\vspace{-2mm}
+\end{figure}
+
+
+
+
+
+
+
+
+\begin{figure*}[t]
+  \centering
+  \vspace{-3mm}
+
+  \noindent
+  \begin{minipage}[t]{0.48\linewidth}\vspace{0pt}
+    \footnotesize
+    \textbf{\Target}\par\vspace{2pt}
+    \begin{mdframed}[
+      linecolor=teal!50, linewidth=1.2pt, backgroundcolor=teal!3,
+      innerleftmargin=6pt, innerrightmargin=6pt,
+      innertopmargin=5pt, innerbottommargin=5pt,
+      skipabove=0pt, skipbelow=0pt]
+    \noindent\textbf{\S01 --- Evaluation \& Extension}
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Telab}
+    \textit{Evaluate word alignment quality against IBM Model~5 using
+    standard alignment metrics.}
+    This preserves the paper-aligned validation target.
+
+    \vspace{2pt}
+    \marginanno{\scalebox{0.7}{\Tquest}}{\#01}{%
+      \textit{Also measure BLEU and human evaluation.}
+      Alignment quality alone is not enough to establish translation quality.}
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Telab}
+    \textit{Ablate the contribution of reordering, insertion, and lexical
+    translation operations.}
+    This checks whether each stochastic operation is actually necessary.
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Treframe}
+    \textit{Move beyond the original setup by integrating a modern neural
+    language model for target-string scoring.}
+    The extension directly addresses fluency limitations.
+
+    \vspace{2pt}
+    \marginanno{\scalebox{0.7}{\Tquest}}{\#02}{%
+      \textit{Test low-resource, structurally distant language pairs.}
+      Generalisability remains uncertain without this stress test.}
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Treframe}
+    \textit{Add target-side parse structure to form a bidirectional
+    tree-transduction system.}
+    This recasts the model as a stronger syntactic generator.
+    \end{mdframed}
+  \end{minipage}
+  \hfill
+  \begin{minipage}[t]{0.48\linewidth}\vspace{0pt}
+    \footnotesize
+    \textbf{\Infer}\par\vspace{2pt}
+    \begin{mdframed}[
+      linecolor=violet!45, linewidth=1.2pt, backgroundcolor=violet!3,
+      innerleftmargin=6pt, innerrightmargin=6pt,
+      innertopmargin=5pt, innerbottommargin=5pt,
+      skipabove=0pt, skipbelow=0pt]
+    \noindent\textbf{\S01 --- Evaluation \& Validation}
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Telab}
+    \textit{Run ablation studies that isolate non-isomorphic mappings from
+    isomorphic baselines.}
+    This makes the contribution of structural flexibility directly testable.
+
+    \vspace{2pt}
+    \marginanno{\scalebox{0.7}{\Tshoebox}}{\#01}{%
+      \textit{Evaluation depends on human annotators and
+      parallel corpora with aligned references.}
+      These are the critical external resources for credible validation.}
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Tschema}
+    \textit{Treat local distortion as the central explanatory variable,
+    rather than folding all gains into a single end-to-end score.}
+    This turns evaluation into a falsifiable account of what actually helps.
+
+    \vspace{2pt}
+    \marginanno{\scalebox{0.7}{\Tquest}}{\#02}{%
+      \textit{Open question: BLEU may not track human judgment.}
+      Metric mismatch can hide real translation quality failures.}
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Treframe}
+    \textit{If metric mismatch appears, switch to minimum error rate
+    training so optimisation is pulled toward the evaluation target.}
+    This reframes the pipeline around the observed bottleneck.
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Tpres}
+    \textit{Once the system stabilises, automatic and human evaluation can
+    run in parallel.}
+    The trajectory ends in a deployable validation workflow.
+    \end{mdframed}
+  \end{minipage}
+
+  \vspace{3mm}
+
+  \noindent
+  \begin{minipage}[t]{0.48\linewidth}\vspace{0pt}
+    \footnotesize
+    \textbf{\Target}\par\vspace{2pt}
+    \begin{mdframed}[
+      linecolor=teal!50, linewidth=1.2pt, backgroundcolor=teal!3,
+      innerleftmargin=6pt, innerrightmargin=6pt,
+      innertopmargin=5pt, innerbottommargin=5pt,
+      skipabove=0pt, skipbelow=0pt]
+    \noindent\textbf{\S01 --- Deployment, Ethics \& Validation}
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Thyp}
+    \textit{Extend the original documentation framework into software
+    documentation, treating the method as a broader NLG system.}
+    This turns a narrow application into a generalisable hypothesis.
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Telab}
+    \textit{Validate generated descriptions with developers to ensure
+    technical correctness.}
+    The trajectory ties usefulness to expert-facing evaluation.
+
+    \vspace{2pt}
+    \marginanno{\scalebox{0.7}{\Tquest}}{\#01}{%
+      \textit{Developer review is necessary because software documentation
+      has domain-specific conventions and code examples.}
+      Validation must respect the target domain's specialised norms.}
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Treframe}
+    \textit{Broaden the agenda to bias, transparency, and scalability,
+    moving beyond the original paper's immediate scope.}
+    This reframes the project around deployment realities.
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Tforag}
+    \textit{Justify these additions through modern NLP ethics and known
+    computational constraints.}
+    The shift is motivated by both social and systems-level evidence.
+
+    \vspace{2pt}
+    \marginanno{\scalebox{0.7}{\Tquest}}{\#02}{%
+      \textit{Unchecked bias or opacity can undermine trust at deployment.}
+      Practical adoption depends on more than raw generation quality.}
+    \end{mdframed}
+  \end{minipage}
+  \hfill
+  \begin{minipage}[t]{0.48\linewidth}\vspace{0pt}
+    \footnotesize
+    \textbf{\Infer}\par\vspace{2pt}
+    \begin{mdframed}[
+      linecolor=violet!45, linewidth=1.2pt, backgroundcolor=violet!3,
+      innerleftmargin=6pt, innerrightmargin=6pt,
+      innertopmargin=5pt, innerbottommargin=5pt,
+      skipabove=0pt, skipbelow=0pt]
+    \noindent\textbf{\S01 --- Problem Statement \& Motivation}
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Thyp}
+    \textit{Prioritise a lexicon-free, end-to-end CTC-based neural ASR
+    framework.}
+    The conjectured breakthrough is that transcription can be simplified
+    without hand-built lexical machinery.
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Tschema}
+    \textit{Prefer this over lexicon-based pipelines because it removes
+    brittle components and improves adaptability.}
+    The architecture is organised around robustness rather than pipeline modularity.
+
+    \vspace{2pt}
+    \marginanno{\scalebox{0.7}{\Tquest}}{\#01}{%
+      \textit{Trade-off: higher initial training complexity is accepted in
+      exchange for robustness and lower maintenance.}
+      This is the key open cost of the proposed direction.}
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Telab}
+    \textit{Make OOV handling a primary objective so novel words can be
+    transcribed without a fixed lexicon.}
+    This converts a known failure mode into a concrete design requirement.
+
+    \vspace{2pt}\noindent
+    \scalebox{0.7}{\Tforag}
+    \textit{Use prior evidence on dynamic-domain ASR to justify eliminating
+    the lexicon altogether.}
+    The proposal is grounded in earlier observations that lexicon-free
+    systems adapt more readily.
+    \end{mdframed}
+  \end{minipage}
+
+  \vspace{-0.4em}
+  \caption{Four sensemaking-annotated excerpts derived from unpaired research trajectories.}
+  \label{fig:cached-example-sensemaking-panels}
+  \vspace{-2mm}
+\end{figure*}
+% \begin{figure}[t]
+%   \centering\vspace{-4mm}
+%   \includegraphics[width=0.9\linewidth]{imgs/downstream_eval.pdf}\vspace{-4mm}
+%   \caption{The effects of research trajectories on research agent code and paper generation. In each of the seven (7) examples above, we generate some input prompt and use this as an input to a coding agent (in this case \textit{gpt-5.3-codex medium} in order to produce a repository and research artifact. Using our approach (the 'Distilled-plan variants') results in repositories with more executable artifacts, better grounding to scientific research, and more utility.}
+%   \label{fig:downstream_eval}
+% \end{figure}
+
+
+% To test whether research plans improve downstream scientific artifact generation, we evaluate each method by asking it to produce a runnable repository and a short workshop-style paper from the same cited-work context. We consider seven generation conditions: four distilled-plan variants, direct prompting, no-plan generation, and an upper-bound plan. Each condition is evaluated across five cited-work sets, and scores are averaged over sets.
+
+% Our downstream evaluation is designed to measure practical scientific usefulness rather than only textual plan quality. We therefore score each generated artifact along three aggregate dimensions. \textbf{Executability} measures whether the artifact can be carried through the full pipeline from context loading and data preparation to experiment execution and paper generation. \textbf{Scientific grounding} measures whether the generated repository and paper faithfully instantiate the intended research program, including coverage of plan requirements and meaningful use of the cited works. \textbf{Downstream utility} measures whether the final artifact is scientifically usable, combining normalized benchmark performance with quality judgments over the repository and paper. Appendix~\ref{app:downstream_eval}
+% gives the exact metrics, normalization, and judge protocol.
+
+% This setup directly tests the practical value of scientific planning. The comparison between distilled plans and direct prompting isolates the effect of explicit plan structure, while the no-plan condition serves as a lower-bound control. The upper-bound plan provides a ceiling on what can be achieved when the planning stage is especially strong. If plans are useful as tools for scientific sensemaking, they should improve not only execution success but also the grounding and downstream
+% utility of the resulting artifacts.
+
+% Table~\ref{tab:downstream_main} shows the aggregate evaluation. Distilled plans are expected to outperform direct prompting and no-plan generation on all three dimensions, with the clearest gains in scientific grounding and executability. This is the key downstream claim of our work: better plans do not merely look more coherent, but materially improve the quality of generated scientific artifacts. Full scoring details, per-dimension definitions, and the expanded metric breakdown are deferred to Appendix~\ref{app:downstream_eval}.
+
+% \begin{table}[t]
+% \centering
+% \small
+% \setlength{\tabcolsep}{4pt}
+% \begin{tabular}{lcccc}
+% \toprule
+% Condition & Exec. $\uparrow$ & Ground. $\uparrow$ & Utility $\uparrow$ & Overall $\uparrow$ \\
+% \midrule
+% None & 0.79 & 0.63 & 0.61 & 0.67 \\
+% Target & 0.91 & 0.76 & 0.73 & 0.80 \\
+% Infer &  0.86 & 0.70 & 0.67 & 0.74 \\
+% Both & 0.88 & 0.74 & 0.71 & 0.77 \\
+% DirectPrompt    & 0.73 & 0.41 & 0.56 & 0.57 \\
+% NoPlan          & 0.61 & 0.18 & 0.44 & 0.41 \\
+% UpperBoundPlan  & 0.97 & 0.89 & 0.93 & 0.93 \\
+% \bottomrule
+% \end{tabular}
+% \caption{Illustrative aggregate downstream evaluation over five cited-work sets. ``Exec.'' measures end-to-end artifact execution, ``Ground.'' measures plan and
+% citation grounding, and ``Utility'' measures downstream scientific usefulness. Appendix~\ref{app:downstream_eval} provides the full metric definitions and expanded
+% breakdown.}
+% \label{tab:downstream_main}
+% \end{table}
+
+% \paragraph{Baselines.}
+% We compare \modelName{} variants against three baselines:
+% \begin{itemize}
+%     \item \textbf{No-trajectory baseline.} The downstream coding agent receives only the raw cited papers with no trajectory prefix, directly measuring the contribution of trajectory conditioning.
+%     \item \textbf{Direct-prompt baseline.} The base (non-fine-tuned) model is prompted to generate a research trajectory using the same input format as the fine-tuned models. This measures the benefit of SFT over zero-shot prompting of the same model family.
+%     \item \textbf{Generator model (\texttt{Qwen3-235B}).} The large teacher model used to construct \datasetName{} serves as an approximate upper-bound reference for trajectory quality, since the fine-tuned models are trained to mimic its outputs.
+% \end{itemize}.
+
+
+
+
+% \paragraph{Quality Dimensions.}
+% Figure~\ref{fig:radar_main} shows the five-dimension radar chart
+% averaged over all annotated pairs.
+% Target leads on \emph{Structure} ($+0.78$ avg.) and \emph{Actionability}
+% ($+0.84$ avg.), consistent with its tighter schema-to-artefact pipeline.
+% Infer leads on \emph{Reflection} ($+0.54$ avg.) and is nearly tied on
+% \emph{Depth}, reflecting the open-ideation objective's emphasis on
+% surfacing unknowns and contingency plans.
+% These complementary profiles provide a mechanistic account of the
+% rubric-score patterns in \S\,\ref{sec:quality}: Target's structural
+% coherence translates into higher Novelty, Significance, and Overall
+% Quality, while Infer's reflective emphasis translates into stronger
+% Grounding.
+
+% \begin{figure}[t]
+%   \centering
+%   \includegraphics[width=0.95\linewidth]{imgs/fig_radar_domain}
+%   \caption{%
+%     \textbf{Left:} Radar chart of average sensemaking quality scores
+%     (scale 6.5--10) across five domain pairs.
+%     Target leads on Structure and Actionability; Infer leads on Reflection.
+%     \textbf{Right:} Per-domain overall score.
+%     Target outperforms Infer in all five domains (gap: 0.2--0.8).}
+%   \label{fig:radar_main}
+% \end{figure}
+
+
+
+
+% We next compare \Target and \Infer trajectories generated from the same face-attribute citation neighborhood. The contrast is representative of the broader pattern observed in our annotations: the \Target trajectory is more schema-first and artifact-grounded, whereas the \Infer trajectory begins with a high-level hypothesis and explores a broader, more speculative design space.
+
+% This paired example highlights the qualitative difference between the two supervision regimes. The \Target trajectory quickly grounds itself in concrete datasets, efficiency thresholds, and module-level implementation details, while the \Infer trajectory begins from a broader hypothesis about multi-task learning and explores higher-variance architectural possibilities before converging on a concrete formulation.
+
+% \medskip
+% \noindent
+% \begin{minipage}[t]{0.48\linewidth}
+% \footnotesize
+% \textbf{TARGET} {(reconstructive / paper-aligned)}
+% \vspace{2pt}
+% \begin{mdframed}[
+%   linecolor=teal!50, linewidth=1.2pt, backgroundcolor=teal!3,
+%   innerleftmargin=6pt, innerrightmargin=6pt,
+%   innertopmargin=5pt, innerbottommargin=5pt,
+%   skipabove=1pt, skipbelow=2pt]
+% \noindent\textbf{\S01 — Problem Definition \& Scope}
+% \vspace{2pt}\noindent
+% \scalebox{0.7}{\Tforag}
+% \textit{Rigorously define face attribute prediction under strict computational constraints, targeting real-world deployability.}
+% Key criteria: quantifiable efficiency metrics, prioritised over broader facial-analysis tasks.
+% \vspace{2pt}
+% \marginanno{\scalebox{0.7}{\Tshoebox}}{\#01}{%
+%   \textit{Define attribute set and source dataset as CelebA
+%   (40 attributes: gender, age, smile, glasses, beard, bald).}
+%   Ensures comparability with the 91.24\% accuracy claim.}
+% \vspace{2pt}\noindent
+% \scalebox{0.7}{\Tschema}
+% \textit{Quantify constraints: ${<}0.5$M params
+% (25$\times$ reduction), FLOPs ${<}50$M, memory ${>}87\%$ reduction.}
+% Concrete, falsifiable goals from the paper's claims.
+% \vspace{2pt}
+% \marginanno{\scalebox{0.7}{\Tschema}}{\#03}{%
+%   \textit{Slim Module:
+%   Input $\to$ DW Conv $(k{\times}k)$ $\to$ BN $\to$ ReLU
+%   $\to$ PW Conv $(1{\times}1)$ $\to$ BN $\to$ ReLU $\to$ Output.}
+%   Mirrors the paper's description.}
+% \vspace{2pt}\noindent
+% \scalebox{0.7}{\Telab}
+% \textit{Knowledge distillation: train ResNet-50 teacher on CelebA,
+% then train Slim-Net student with cross-entropy + KL-divergence loss.}
+% Transfers knowledge from powerful but inefficient model.
+% \end{mdframed}
+% \end{minipage}
+% \hfill
+% \begin{minipage}[t]{0.48\linewidth}
+% \footnotesize
+% \textbf{INFER} {(forward / open ideation)}
+% \vspace{2pt}
+% \begin{mdframed}[
+%   linecolor=violet!45, linewidth=1.2pt, backgroundcolor=violet!3,
+%   innerleftmargin=6pt, innerrightmargin=6pt,
+%   innertopmargin=5pt, innerbottommargin=5pt,
+%   skipabove=1pt, skipbelow=2pt]
+% \noindent\textbf{\S01 — Hypothesised Breakthrough}
+% \vspace{2pt}\noindent
+% \scalebox{0.7}{\Thyp}
+% \textit{A unified multi-task deep learning framework for facial
+% attribute recognition in unconstrained environments,
+% addressing attribute heterogeneity and label imbalance.}
+% \vspace{2pt}
+% \marginanno{\scalebox{0.7}{\Tschema}}{\#01}{%
+%   \textit{Novelty: mixed objective optimisation with adaptive
+%   loss re-weighting for joint learning without compromising
+%   rare-label performance.}}
+% \vspace{2pt}\noindent
+% \scalebox{0.7}{\Telab}
+% \textit{Architecture builds on a deep CNN backbone ---
+% Inception-style or ResNeXt --- with shared and
+% task-specific feature pathways.}
+% \vspace{2pt}\noindent
+% \scalebox{0.7}{\Tforag}
+% \textit{Analyse facial attribute types by semantic scope
+% (local vs.\ global) and distribution (balanced vs.\ imbalanced)
+% to define task groups and design a modular network.}
+% \vspace{2pt}
+% \marginanno{\scalebox{0.7}{\Tquest}}{\#04}{%
+%   \textit{Open Question: How to optimally partition the network for
+%   maximal cross-task transfer without negative interference?}}
+% \vspace{2pt}\noindent
+% \scalebox{0.7}{\Tschema}
+% \textit{CNN backbone with Inception or ResNeXt blocks.
+% Mixed objective loss with domain-adaptive re-weighting.}
+% \end{mdframed}
+% \end{minipage}
+% \medskip

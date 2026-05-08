@@ -1,0 +1,194 @@
+\section{Introduction}
+\label{sec:intro}
+
+% \youngjun{Scientific research has long been a key driver of human progress. The standard scientific process—comprising ideation, hypothesis formulation, experimentation, and analysis—is inherently iterative, with researchers refining their ideas over multiple cycles rather than completing the process in a single pass.}
+
+% importance of scientific discovery + general type
+% ideation is importanct -> yet none of the approaches 
+% to address, we reframe as sensemaking + framework + method
+% results
+% contributions
+
+
+
+
+
+Scientific discovery has long been a key driver of human progress, characterized by an iterative refinement loop involving the surveying of prior work, hypothesis formation, reasoning refinement, and implementation. Recently, LLM-driven research agents~\citep{lu2024ai,ai_coscientist_arxiv_2025,yamada2025ai,baek2025researchagent,seo2025paper2code} have demonstrated substantial progress on scientific discovery tasks. These agents typically consist of two streams: (1) an \textbf{upstream} phase, where they perform ideation and planning to propose novel ideas and formulate hypotheses, and (2) a \textbf{downstream} phase, where the proposed ideas are realized in practice through code implementation, experimental execution, and result analysis. The upstream phase naturally propagates into the downstream phase.
+
+% This raises an important question: is carefully designing the upstream phase as critical as optimizing the downstream phase? 
+Existing research agents often treat the upstream phase as a brief preamble, such as one or two paragraphs or simple, abstract statements. In contrast, the actual upstream process used by human researchers is considerably more complex, consisting of multiple detailed steps that are more structurally organized. Therefore, a gap exists between the simplified design in current systems and the structured processes followed by human researchers.
+To address this gap, we reinterpret the upstream phase through the \textbf{sensemaking} framework~\citep{pirolli2005sensemaking}, which describes how researchers structure information into explanatory frameworks, operationalized as eight structured cognitive stages (see Table~\ref{main_tab:sensemaking_stages}). 
+
+\begin{figure*}[t]
+\centering
+
+\begin{subfigure}[t]{0.28\textwidth}
+    \centering
+    \includegraphics[width=1.05\textwidth]{imgs/diverse_compare.pdf}
+    \caption{Target trajectories are \textbf{more diverse.}}
+    \label{fig:overview_a}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.32\textwidth}
+    \centering
+        \includegraphics[width=1.05\textwidth,trim=0 0.4cm 0 0, clip]{imgs/quality_diversity.pdf}
+    \caption{...without sacrificing \textbf{quality.}}
+    \label{fig:overview_b}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.36\textwidth}
+    \centering
+    \includegraphics[width=1.1\textwidth]{imgs/downstream_eval_trim.pdf}
+    \caption{...and improve \textbf{downstream artifact quality.}}
+    \label{fig:overview_c}
+\end{subfigure}
+
+\caption{%
+Overview of experimental findings.
+\textbf{(a)}~\Target trajectories exhibit more spread when measured using embedding similarity measures. \textbf{(b)}~In addition to more diversity, \Target trajectories display higher quality.
+\textbf{(c)}~Downstream artifact evaluation: trajectories generated under stronger supervision (\ie \Target trajectories) lead to better end-to-end research artifacts, including improved implementation and paper outcomes, as compared to other baseline or distilled method variants.
+}
+\label{fig:overview}
+\vspace{-4mm}
+\end{figure*}
+
+Building on sensemaking principles, we introduce \frameworkName, a sensemaking-grounded framework for scientific discovery that provides end-to-end support. Specifically, we construct \datasetName, a 100K-scale dataset of sensemaking-based research trajectories conditioned on \textit{citation neighborhoods}, comprising two complementary modes: \textbf{\Target}, where an LLM reconstructs a plausible ideation trajectory leading to a known paper from its cited works, and \textbf{\Infer}, where the LLM proposes novel research directions grounded in the same citations. Using this dataset, we distill sensemaking capabilities into \modelName, a family of LLMs with various sizes from 3B to 70B. 
+
+
+Figure \ref{fig:overview} summarizes our central empirical findings. Contrary to the assumption that weaker constraints promote broader exploration, outcome-anchored \Target supervision yields trajectories that are simultaneously more diverse and higher quality than open-ended \Infer supervision across all evaluated model families and scales. \Target-trained models achieve the strongest diversity under multiple automatic metrics and a 2.0\% gain in aggregate plan quality over \Infer—with no quality--diversity tradeoff: \Target dominates \Infer on both axes. Mechanistically, \Target plans emphasize constructive sensemaking stages (Schema, Elaboration), while \Infer plans disproportionately front-load Hypothesis and Questioning. This advantage transfers downstream: \Target trajectories improve the quality of generated scientific artifacts when conditioning coding agents, with particular gains in scientific grounding and improvements in executability and downstream utility.
+
+
+Practitioners can use \frameworkName as a testbed for improving the ideation and planning capabilities of LLM-driven research agents. Our results suggest that reconstructive trajectories achieve higher quality while enabling more diverse ideation, and that such structured, strong supervision enhances the creativity of downstream coding agents—highlighting the importance of principled, structured ideation and planning. Overall, \frameworkName advances our understanding of how upstream planning shapes scientific discovery and provides a principled framework for developing and evaluating next-generation research agents.
+
+
+% Practitioners can use REFINEBENCH as a test bed to improve the refinement capabilities of language models. Our results suggest that frontier LMs still cannot effectively self-refine on the challenging queries covered in REFINEBENCH, and smaller-sized open-weight LMs cannot perform either self-refinement or guided refinement, indicating significant room for improvement in the future. Overall, REFINEBENCH takes a step towards understanding the puzzling (in)ability of models to self-refine, and provides a way to evaluate the refinement capabilities of both current and future language models.
+
+
+% Our main contributions are summarized as follows: (1) We introduce the \frameworkName{} (\S\,\ref{sec:method}) framework, a three-stage pipeline for generating structured, citation-conditioned research trajectories grounded in an eight-stage sensemaking scaffold and isolating planning from implementation; (2) the \datasetName{} dataset (\S\,\ref{main_sec:dataset_construction}), comprising $120$K sensemaking-based trajectories from S2ORC paired across Target and Infer supervision regimes; and the \modelName{} suite (\S\,\ref{main_sec:model_training}), consisting of distilled smaller language models (Qwen3, Gemma-3, Llama-3) trained on \datasetName{}, demonstrating that structured sensemaking transfers across architectures and scales.
+
+% \item \textbf{Diversity, quality, and downstream effectiveness.} We provide empirical evidence (\S\,\ref{main_sec:experiments}) that structured, outcome-anchored supervision (Target) produces trajectories that are both more diverse and higher quality than those generated under open-ended supervision (Infer), and that this increased diversity translates into improved downstream effectiveness, including stronger code execution performance and more functional generated research artifacts.
+% \end{itemize}
+
+
+
+% Together, these contributions establish scientific sensemaking as a tractable, measurable primitive for language model research, and open a new direction at the intersection of procedural reasoning, knowledge distillation, and AI-assisted discovery.
+
+
+% Scientific discovery is not a single act of insight---it is an extended procedure.
+% This ideation process is the upstream stage of research, yet it is precisely where current AI research agents fall short.
+% Existing systems~\citep{lu2024ai,baek2025researchagent} treat planning as a brief preamble: a paragraph or two of background before the agent moves on to code generation and paper writing.
+% As a consequence, the quality of scientific ideation remains largely unmeasured, and its influence on downstream outcomes is poorly understood.
+
+
+% We argue that studying ideation requires two things: (i) a \emph{controlled formulation} that isolates planning from execution, and (ii) a \emph{large-scale dataset} of diverse, structured planning traces.
+% This paper provides both.
+
+% \paragraph{Framing ideation as sensemaking.}
+
+% We ground our approach in the sensemaking literature~\citep{pirolli2005sensemaking}, which describes how analysts and researchers actively structure information into explanatory frameworks.
+% Applied to scientific research, sensemaking unfolds as a multi-stage procedure: foraging the literature, forming an initial schema, generating hypotheses, elaborating experimental plans, questioning assumptions, reframing when inconsistencies emerge, and synthesising a coherent research narrative.
+% We operationalise this eight-stage scaffold as the backbone of a new framework, \frameworkName{}.
+
+% The key design choice in our approach is to condition trajectory generation \emph{solely on the citation neighbourhood} of a target paper---the set of works it cites, without access to the paper itself.
+% This creates a clean, controllable setting: the cited literature is the only evidence available, just as it would be for a researcher \emph{before} writing the paper.
+% It also enables a natural ground-truth signal: the actual target paper provides an objective reference for evaluating how well a model can infer the contribution logic from citations alone.
+
+% -------------------------------------------------------
+% THREE-PANEL OVERVIEW FIGURE
+% -------------------------------------------------------
+
+% \begin{figure*}[t]
+% \centering
+
+% % Three panels (a), (b), (c) in a single row
+% \begin{minipage}[t]{0.33\textwidth}
+%     \centering
+%     % PANEL A: Diversity bar chart
+%     \includegraphics[width=\textwidth]{imgs/diverse_compare.pdf}
+%     {\small\textbf{(a)} Target trajectories are \\\textbf{more diverse.} }
+% \end{minipage}%\hfill
+% \begin{minipage}[t]{0.33\textwidth}
+%     \centering
+%     % PANEL B: Quality--Diversity scatter
+%     \raisebox{3mm}{%
+%         \includegraphics[width=\textwidth]{imgs/quality_diversity.pdf}
+%     }
+%     {\small\textbf{(b)} ...without sacrificing\\\textbf{quality.} }
+% \end{minipage}%\hfill
+% \begin{minipage}[t]{0.33\textwidth}
+%     \centering
+%     % PANEL C: Sensemaking stage distribution
+%     \includegraphics[width=\textwidth]{imgs/per_stage_annotation_frequency.pdf}
+%     {\small\textbf{(c)} ...because they follow different\\\textbf{sensemaking arcs.}}
+% \end{minipage}
+
+% \caption{%
+%   Overview of experimental findings.
+%   \textbf{(a)}~We take one minus the Embedding-based similarity across four representative model families (lower is more diverse): Target consistently produces the most varied outputs.
+%   \textbf{(b)}~Quality--diversity scatter for Qwen3-32B: Target trajectories (blue) dominate Infer trajectories (orange) on both axes simultaneously.
+%   \textbf{(c)}~Aggregate sensemaking stage distribution: Target plans concentrate on Schema and Elaboration; Infer plans front-load Hypothesis and Questioning, explaining the divergent quality--diversity profiles.
+% }
+% \label{fig:overview}
+% \vspace{-1em}
+% \end{figure*}
+
+
+
+
+
+% \paragraph{Two trajectory types, one controlled comparison.}
+
+% Within this setting we define two complementary supervision regimes (\cref{fig:infer_target_high_level}):
+
+% \begin{itemize}
+% \item \textbf{Target trajectories.}
+% The teacher model receives both the cited-paper summaries \emph{and} a summary of the target paper, and is instructed to reconstruct the plausible research process that led to that paper.
+% This is a form of \emph{targeted reconstruction}: the outcome is known, so the trajectory is grounded and accountable.
+
+% \begin{comment}
+%     \begin{figure}[t]
+%     \centering \hspace*{-1cm}
+%     \includegraphics[width=1.1\linewidth,trim=0 1.8cm 0 0.2cm,clip]{imgs/high_level_motivation.pdf}
+%     \caption{General Incorporation of Sensemaking into Scientific Research Agents \james{Add more if reasonable figure to keep.}}
+%     \label{fig:motivation}
+% \end{figure}
+% \end{comment}
+
+
+% \item \textbf{Infer trajectories.}
+% The teacher model receives only the cited-paper summaries and must propose credible forward research directions.
+% This is \emph{open-ended ideation}: the model has no access to any specific target and is free to explore broadly.
+% \end{itemize}
+
+% Both types follow the same eight-stage sensemaking scaffold and are generated at scale using \texttt{Qwen3-235B-A22B}~\citep{yang2025qwen3technicalreport}, yielding \datasetName{}---a corpus of ${\sim}100$K research trajectories drawn from the Semantic Scholar Open Research Corpus~\citep{s2orc}.
+% We then fine-tune a suite of smaller language models (\modelName{}) on these trajectories, spanning the Qwen3~\citep{yang2025qwen3technicalreport}, Gemma-3~\citep{gemmateam2025gemma3technicalreport}, and Llama-3~\citep{grattafiori2024llama3herdmodels} families, enabling controlled comparisons across supervision type, model family, and scale.
+
+% \paragraph{A counterintuitive finding.}
+
+% The central empirical result of this paper challenges the conventional assumption that \emph{less constraint yields more creativity}.
+% Across all model families and sizes, models trained on Target (reconstructive) trajectories consistently produce outputs that are \emph{more novel}, \emph{more diverse}, and \emph{higher quality} than those trained on Infer (open-ended) trajectories.
+% \cref{fig:overview} illustrates these three key findings:
+% \textbf{(a)}~Target trajectories achieve lower embedding similarity across model families,
+% indicating greater diversity;
+% \textbf{(b)}~they simultaneously attain higher quality scores,
+% dominating Infer trajectories on both axes; and
+% \textbf{(c)}~this gap is explained by divergent sensemaking profiles---Target
+% plans concentrate on Schema and Elaboration stages, while Infer plans
+% front-load Hypothesis and Questioning.
+
+% This advantage propagates downstream.
+% When the generated trajectories are used to condition a coding agent on ML research tasks, Target-trained models achieve higher execution success rates, stronger plan--artefact alignment, and higher overall judged quality.
+% The finding suggests that tighter procedural grounding---being anchored to a specific set of cited works with a known outcome---prevents the collapse into generic, template-like outputs that plagues unconstrained generation and forces the model to explore more specific and differentiated research directions.
+
+% Our main contributions are summarized as follows:
+
+% \begin{itemize}
+% \item \textbf{Framework, dataset, and models.} We introduce the \frameworkName{} (\S\,\ref{sec:method}) framework, a three-stage pipeline for generating structured, citation-conditioned research trajectories grounded in an eight-stage sensemaking scaffold and isolating planning from implementation; the \datasetName{} dataset (\S\,\ref{main_sec:dataset_construction}), comprising $120$K sensemaking-based trajectories from S2ORC paired across Target and Infer supervision regimes; and the \modelName{} suite (\S\,\ref{main_sec:model_training}), consisting of distilled smaller language models (Qwen3, Gemma-3, Llama-3) trained on \datasetName{}, demonstrating that structured sensemaking transfers across architectures and scales.
+
+% \item \textbf{Diversity, quality, and downstream effectiveness.} We provide empirical evidence (\S\,\ref{main_sec:experiments}) that structured, outcome-anchored supervision (Target) produces trajectories that are both more diverse and higher quality than those generated under open-ended supervision (Infer), and that this increased diversity translates into improved downstream effectiveness, including stronger code execution performance and more functional generated research artifacts.
+% \end{itemize}
+
+
+
+
+% Together, these contributions establish scientific sensemaking as a tractable, measurable primitive for language model research, and open a new direction at the intersection of procedural reasoning, knowledge distillation, and AI-assisted discovery.

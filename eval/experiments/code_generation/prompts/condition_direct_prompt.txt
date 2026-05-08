@@ -1,0 +1,7 @@
+Create a runnable research repository and a concise workshop-style paper draft from the direct user prompt below.
+
+This condition should use the raw task/citation prompt rather than a generated research plan.
+
+## Direct prompt
+{direct_prompt}
+

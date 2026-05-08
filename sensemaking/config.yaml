@@ -1,0 +1,25 @@
+network:
+  max_depth: 1
+  max_papers_per_level: 15
+  min_citation_count: 0
+analysis:
+  centrality_algorithms: ["betweenness", "pagerank"]
+  community_algorithm: "louvain"
+prompts:
+  model: "/lustre/fs0/scratch/jmooney/hf_cache/hub/models--Qwen--Qwen3-235B-A22B-Instruct-2507/snapshots/ac9c66cc9b46af7306746a9250f23d47083d689e"
+  port: 9001
+  temperature: 1.0
+  max_tokens: 5000
+  enabled: true
+export:
+  root: "/lustre/fs0/scratch/jmooney/sciphi-data/outputs"
+  job_name: "Qwen235B_outputs_large_run"
+dataset_path: "/lustre/fs0/scratch/jmooney/sciphi-data/s2orc"
+prompt_templates_dir: "/home/jmooney/sciphi-prod/sensemaking/prompts"
+hash_path: "/lustre/fs0/scratch/jmooney/sciphi-data/hash_tables/s2orc_to_file.json"
+cited_by_map_path: "/lustre/fs0/scratch/jmooney/sciphi-data/hash_tables/cited_by_map.json"
+dgx: true
+citation_direction: "forward"
+paper_ids : "/home/jmooney/sciphi-prod/sensemaking/starting_indices.json"
+max_concurrent_connections: 1792
+max_research_plans: 250000  # Stop after generating this many plans in current run (null for unlimited)

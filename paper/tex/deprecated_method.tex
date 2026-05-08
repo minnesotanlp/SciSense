@@ -1,0 +1,106 @@
+
+\section{\frameworkName Framework}
+
+\frameworkName is the first sensemaking-based framework for automated scientific discovery. In this section, we will explain the sensemaking principle (\cref{main_sec:preliminaries}), the problem formulation in our framework (\cref{main_sec:problem_formulation}), the dataset construction method (\cref{main_sec:dataset_construction}), how to distill this sensemaking principle into smaller language models (\cref{main_sec:model_training}), and the evaluation protocol in \frameworkName (\cref{main_sec:evaluation_protocol}). 
+% The overall framework is illustrated in Figure XXX 
+
+\subsection{Preliminaries: Sensemaking Principle} \label{main_sec:preliminaries}
+
+
+The sensemaking principle~\citep{pirolli2005sensemaking} refers to the process by which researchers iteratively construct meaning from prior work—collecting, organizing, and synthesizing evidence into coherent, testable, and procedurally grounded research trajectories that can persuade others through empirical justification. The overall sensemaking process consists of eight stages: {\foraging, \shoebox, \schema, \hypothesis, \elaboration, \questioning, \reframe, \presentation}, each described as follows:
+
+\begin{itemize}[leftmargin=2em, itemsep=1pt, parsep=0pt, topsep=1pt]
+    \item \foraging: Collect and retrieve relevant prior work, identifying key findings, limitations, and gaps that motivate new research directions.
+
+    \item \shoebox: Organize extracted information into structured evidence (e.g., observations, assumptions, and constraints) to support downstream reasoning.
+
+    \item \schema: Construct an initial problem framing that connects prior work to a coherent research direction.
+
+    \item \hypothesis: Formulate concrete, testable hypotheses grounded in both prior literature and identified gaps.
+
+    \item \elaboration: Develop detailed, step-by-step experimental and methodological plans that operationalize the hypothesis.
+
+    \item \questioning: Critically assess feasibility, novelty, and potential weaknesses, refining the trajectory through iterative self-evaluation.
+
+    \item \reframe: Revise the problem formulation or approach when inconsistencies or limitations are identified, enabling exploration of alternative directions.
+
+    \item \presentation: Synthesize the full trajectory into a coherent, persuasive research narrative with clear procedural grounding and empirical justification.
+\end{itemize}
+
+
+\subsection{Problem Formulation for Automated Scientific Discovery in \frameworkName} \label{main_sec:problem_formulation}
+
+The goal of automated scientific discovery is to enable an LLM $\mathcal{M}$ to autonomously conduct research by following a scientific pipeline $\mathcal{P}$, analogous to human researchers. This pipeline typically consists of four stages~\citep{lu2024ai,yamada2025ai}: ideation and planning ($\mathcal{P}_{\text{plan}}$), experimentation ($\mathcal{P}_{\text{expr}}$), analysis ($\mathcal{P}_{\text{analysis}}$), and paper writing ($\mathcal{P}_{\text{write}}$). Given contextual information $\mathcal{C} = \{\texttt{paper}, \texttt{code}\}$, the pipeline produces outputs $O := \mathcal{P}(\mathcal{C}; \mathcal{M})$, where $O = \{\texttt{paper}', \texttt{code}'\}$. The standard pipeline process can be formalized as follows:
+\begin{align*}
+P = \mathcal{P}_{\text{plan}}(\mathcal{C}),\; E = \mathcal{P}_{\text{expr}}(\mathcal{C}, P),\; A = \mathcal{P}_{\text{analysis}}(\mathcal{C}, P, E),\; O = \mathcal{P}_{\text{write}}(\mathcal{C}, P, E, A).
+\end{align*}
+
+In \frameworkName, rather than generating a shallow plan $P$, we introduce a \emph{sensemaking trajectory} $S$, which captures structured procedural knowledge and provides fine-grained, step-by-step guidance throughout the research process. Let $\mathcal{C}' = \mathcal{C} \cup \{\texttt{cited\_works}\}$ denote the extended context incorporating relevant prior literature. The \frameworkName pipeline is thus formulated as:
+\begin{align*}
+S = \mathcal{P}_{\text{sense}}(\texttt{cited\_works}),\;
+E = \mathcal{P}_{\text{expr}}(\mathcal{C}', S),\;
+A = \mathcal{P}_{\text{analysis}}(\mathcal{C}', S, E),\;
+O = \mathcal{P}_{\text{write}}(\mathcal{C}', S, E, A).
+\end{align*}
+
+\subsection{\datasetName: A 100K Collection of Sensemaking-Based Research Trajectories}
+\label{main_sec:dataset_construction}
+
+\paragraph{Corpus and Citation Neighborhood Extraction}
+
+We construct our dataset using Semantic Scholar Open Research Corpus (S2ORC) \citep{s2orc}. S2ORC provides an extensive citation graph and annotated sections such as abstracts, figures, and inline citations, enabling both fine-grained scientific text mining and citation analysis tasks. This makes it particularly suitable for research  tasks that require grounding in citation structure. 
+
+Given a target paper in S2ORC, we extract its set of cited works and use this as the sole informational basis for generating citation-conditioned research trajectories. 
+
+\paragraph{Two-Stage Generation Pipeline}
+
+The dataset is constructed via a two-stage pipeline . Qwen/Qwen3-235B-A22B-Instruct-2507 \citep{yang2025qwen3technicalreport} is used as the generating model for both of the below pipeline stages.
+
+\begin{itemize}[leftmargin=2em, itemsep=1pt, parsep=0pt, topsep=1pt]
+\item \textbf{Stage 1: Paper Summarization}
+Each paper in the citation neighborhood is summarized individually.
+Summaries are designed to preserve core contributions, methods, and findings while remaining compact enough for aggregation.
+These summaries are used \emph{only} during dataset construction and are never exposed to models during training or evaluation (see Appendix \ref{app:pipeline} for more details on the process used to generate summaries).
+
+
+\item \textbf{Stage 2: Research Trajectory Generation}
+Using the summaries of cited papers, structured research trajectories are created under two settings: \textbf{(1) Target Research Trajectories}: In addition to the summaries of the cited works, the model is also given the summary of the target paper and instructed to reconstruct the plausible research process that led from the cited works to the target paper; \textbf{(2) Inferred Research Trajectories}: The model is given only the cited paper summaries and instructed to propose plausible next research directions grounded in the citation set.
+\end{itemize}
+
+\begin{comment}
+    \begin{itemize}
+    \item \textbf{Target Research Trajectories}: In addition to the summaries of the cited works, the model is also given the summary of the target paper and instructed to reconstruct the plausible research process that led from the cited works to the target paper.
+    \item \textbf{Inferred Research Trajectories}: The model is given only the cited paper summaries and instructed to propose plausible next research directions grounded in the citation set.
+\end{itemize}
+\end{comment}
+
+
+
+
+In both cases, strong formatting constraints are applied to encourage markdown-style outputs with sections corresponding to a researcher’s thought process (e.g., motivation, hypotheses, methods, evaluation, risks).
+
+The process of scientific discovery is inherently a sensemaking procedure: researchers synthesize diverse bodies of work, identify gaps or unresolved tensions, and construct procedural knowledge to advance understanding. Our dataset construction explicitly operationalizes this sensemaking process by using citation neighborhoods as input and generating trajectories that either reconstruct past reasoning (target trajectories) or hypothesize future trajectories (inferred trajectories).
+
+
+
+% ================= TRAINING =================
+\subsection{\modelName: Distilling Sensemaking into Smaller Language Models} \label{main_sec:model_training}
+
+The distillation step involves supervised fine-tuning using the generated research trajectories. Our goal is to endow a smaller model with the capacity to generate novel research ideas by leveraging an internalized understanding of research trajectories acquired during the fine-tuning process. However, unlike actual researchers developing entirely new ideas, we keep these constrained to existing papers in order for us to produce our later evaluation.
+
+\paragraph{Training Setup.}
+We perform supervised fine-tuning (SFT) on a diverse set of models spanning architectures and scales, including Qwen3 \citep{yang2025qwen3technicalreport}, Gemma-3 \citep{gemmateam2025gemma3technicalreport}, and Llama 3 families \citep{grattafiori2024llama3herdmodels}.
+For each training example, the input consists of:
+(i) the raw text of cited papers , and
+(ii) a brief instruction describing the required trajectory type (target or inferred). The output, which we use for prediction, is then the research trajectory. It is important to note that, in our setup, we do not use the entirety of the cited papers, but only a truncated portion of the text. The reasons for, and more detailed method of, this are described in greater detail in Appendix \ref{app:sft}. 
+
+Crucially, the target paper and all summaries are excluded from training inputs, forcing models to rely solely on the cited literature.
+
+\paragraph{Varying the Research Trajectory Type.}
+For each model we consider, we train three different variants:
+
+\begin{enumerate}
+    \item One model trained on only the ~50K `Inferred' research trajectories.
+    \item One model trained on only the ~50K `Target' research trajectories.
+    \item One model trained on all ~100K research trajectories.
+\end{enumerate}

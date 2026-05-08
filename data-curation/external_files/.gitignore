@@ -1,0 +1,4 @@
+.ipynb_checkpoitns/
+*/.ipynb_checkpoints/
+logs/
+*.log

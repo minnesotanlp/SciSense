@@ -1,0 +1,243 @@
+
+\documentclass{article} % For LaTeX2e
+\usepackage[preprint]{colm2026_conference}
+
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{multirow}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{adjustbox}
+\usepackage{wrapfig}
+\usepackage{pifont}
+\usepackage{xspace}
+\usepackage{enumitem}
+\usepackage{caption}
+
+\usepackage{mdframed}
+\usepackage{subcaption}
+
+
+\urlstyle{same}
+
+% in preamble
+\usepackage[percent]{overpic}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\newcommand{\james}[1]{\textcolor{blue}{\textbf{[James: #1]}}}
+\newcommand{\dk}[1]{\textcolor{red}{\textbf{[DK: #1]}}}
+\newcommand{\zae}[1]{\textcolor{purple}{\textbf{[Zae: #1]}}}
+\newcommand{\youngjun}[1]{\textcolor{teal}{\textbf{[YoungJun: #1]}}}
+
+\newcommand{\frameworkName}{\textsc{SciSense}\xspace}
+\newcommand{\datasetName}{\frameworkName-Traj\xspace}
+\newcommand{\modelName}{\frameworkName-LM}
+\newcommand{\SFTmodelName}{\modelName-SFT}
+\newcommand{\RLmodelName}{\modelName-RL}
+\newcommand{\Target}{\texttt{Target}\xspace}
+\newcommand{\Infer}{\texttt{Infer}\xspace}
+\newcommand{\Both}{\texttt{Both}\xspace}
+\newcommand{\None}{\texttt{None}\xspace}
+
+\newcommand{\cmark}{\textcolor{green!70!black}{\ding{51}}} 
+\newcommand{\xmark}{\textcolor{red}{\ding{55}}} 
+\newcommand{\pmark}{\textcolor{oc-orange-4}{\ding{115}}}
+
+
+\newcommand{\eg}{e.g.,\xspace}
+\newcommand{\ie}{i.e.,\xspace}
+% sensemaking
+
+
+\newcommand{\styledtext}[3]{%
+  \tcbox[
+    on line,
+    colback=#2,        
+    colframe=#1,       
+    coltext=#1,        
+    boxsep=0pt,
+    left=4pt, right=4pt,
+    top=2pt, bottom=2pt,
+    boxrule=1pt,       
+    arc=4pt            
+  ]{#3}%
+}
+
+
+\newcommand{\foraging}{\styledtext{oc-orange-8}{oc-orange-0}{\footnotesize\texttt{Foraging}\xspace}}
+\newcommand{\shoebox}{\styledtext{oc-cyan-8}{oc-cyan-0}{\footnotesize\texttt{Shoebox}\xspace}}
+\newcommand{\schema}{\styledtext{oc-violet-8}{oc-violet-0}{\footnotesize\texttt{Schema}\xspace}}
+\newcommand{\hypothesis}{\styledtext{oc-pink-8}{oc-pink-0}{\footnotesize\texttt{Hypothesis}\xspace}}
+\newcommand{\elaboration}{\styledtext{oc-yellow-8}{oc-yellow-0}{\footnotesize\texttt{Elaboration}\xspace}}
+\newcommand{\questioning}{\styledtext{oc-red-8}{oc-red-0}{\footnotesize\texttt{Questioning}\xspace}}
+\newcommand{\reframe}{\styledtext{oc-green-8}{oc-green-0}{\footnotesize\texttt{Reframe}\xspace}}
+\newcommand{\presentation}{\styledtext{oc-indigo-8}{oc-indigo-0}{\footnotesize\texttt{Presentation}\xspace}}
+% Shorthand stage pill aliases for qualitative_sensemaking.tex
+\newcommand{\Tforag}{\foraging}
+\newcommand{\Tshoebox}{\shoebox}
+\newcommand{\Tschema}{\schema}
+\newcommand{\Thyp}{\hypothesis}
+\newcommand{\Telab}{\elaboration}
+\newcommand{\Tquest}{\questioning}
+\newcommand{\Treframe}{\reframe}
+\newcommand{\Tpres}{\presentation}
+% Margin annotation with pill label: \marginanno{pill-cmd}{num}{text}
+% Uses a right-aligned inline grey block (works inside mdframed/tcolorbox)
+\newcommand{\marginanno}[3]{%
+  \noindent{\setlength{\fboxsep}{2pt}%
+      \colorbox{black!8}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+          \tiny\raggedright#1~\textbf{#2}\enspace#3}}}\par}
+
+% \usepackage[table]{xcolor}
+% \usepackage{pgf} % or \usepackage{tikz}
+% % \usepackage{booktabs}  % if you use \toprule etc.
+
+% % Heat cell: value in [min,max] -> blue intensity in [15,85]
+% \newcommand{\heat}[3]{%
+%   \pgfmathparse{(#1-#2)/(#3-#2)}%
+%   \pgfmathparse{max(0,min(1,\pgfmathresult))}%
+%   \pgfmathtruncatemacro{\pct}{round(15 + 70*\pgfmathresult)}%
+%   \edef\heatcol{brown!\pct}%
+%   \expandafter\cellcolor\expandafter{\heatcol}{#1}%
+% }
+
+\usepackage[table]{xcolor}
+\usepackage{xfp}
+
+% Heat cell: value in [min,max] -> blue intensity in [15,85] (integer, clamped)
+\newcommand{\heat}[3]{%
+  \edef\pct{\fpeval{round(15 + 70*max(0,min(1,(#1-#2)/((#3-#2)+1e-9))))}}%
+  \edef\heatcol{brown!\pct}%
+  \expandafter\cellcolor\expandafter{\heatcol}{#1}%
+}
+
+\lstdefinestyle{paper-code}{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{black!15},
+  numbers=left,
+  numberstyle=\tiny\color{black!50},
+  xleftmargin=2em,
+  framexleftmargin=1.5em,
+  showstringspaces=false,
+  tabsize=2
+}
+
+\usepackage[most]{tcolorbox}
+\tcbset{
+  colback=black!3,
+  colframe=black!20,
+  boxrule=0.4pt,
+  arc=2pt,
+  left=4pt,
+  right=4pt,
+  top=4pt,
+  bottom=4pt,
+}
+
+% A simple YAML "language" (good enough for most configs)
+\lstdefinelanguage{yaml}{
+  sensitive=true,
+  morecomment=[l]{\#},
+  morestring=[b]",
+  morestring=[b]',
+  alsoletter={-},
+  keywords={true,false,null,y,n,yes,no,on,off}
+}
+
+% NOTE: including geometry package
+% The geometery package modifies some page properties when used. This can dramatically change the page margins, leading to severe template violation, and potential desk rejection. If the package is required, it can be used with the "pass" flag to skip the default page modifications, as in the following line:
+% \usepackage[pass]{geometry}
+
+\usepackage{lineno}
+
+\definecolor{darkblue}{rgb}{0, 0, 0.5}
+\hypersetup{colorlinks=true, citecolor=darkblue, linkcolor=darkblue, urlcolor=darkblue}
+
+
+\definecolor{Red}{rgb}{0.768, 0.054, 0.054}
+\definecolor{Blue}{rgb}{0.152, 0.294, 0.925}
+\definecolor{Green}{rgb}{0,0.4,0.7}
+
+\usepackage{cleveref}
+\crefname{section}{§}{§§}
+\hypersetup{
+    colorlinks=true,
+    citecolor=teal,
+    linkcolor=Red,
+    urlcolor=Green,
+}
+
+\title{Structure Liberates: How Constrained Sensemaking \\Produces More Novel Research Output}
+
+
+\newcommand{\fix}{\marginpar{FIX}}
+\newcommand{\new}{\marginpar{NEW}}
+
+
+\author{James Mooney \quad Zae Myung Kim \quad Young-Jun Lee \quad Dongyeop Kang\\
+\\
+University of Minnesota \\
+\\
+\raisebox{-0.4ex}{\includegraphics[height=1em]{logos/project_page.png}}\hspace{0.3em}\href{http://minnesotanlp.github.io/SciSense}{\texttt{Website}}
+\hspace{0.2cm}
+\raisebox{-0.4ex}{\includegraphics[height=1em]{logos/github.png}}\hspace{0.3em}\href{https://github.com/minnesotanlp/SciSense}{\texttt{Code}} 
+\hspace{0.2cm}
+\raisebox{-0.4ex}{\includegraphics[height=1em]{logos/huggingface.png}}\hspace{0.3em}\href{https://huggingface.co/collections/minnesotanlp/scisense}{\texttt{Models \& Dataset}}
+\vspace{-4mm}
+}
+
+\begin{document}
+\include{preamble}
+
+% \ifcolmsubmission
+% \ifcolmpreprint
+% \linenumbers
+% \fi
+
+\maketitle
+
+
+% ================= INTRO =================
+
+\input{tex/00_abstract}
+% \input{tex/intro}
+\input{tex/01_introduction}
+
+
+% \input{tex/method}
+\input{tex/03_method}
+\input{tex/experiments_new}
+\input{tex/02_related_work}
+
+% \input{tex/04_experiment}
+\input{tex/05_conclusion}
+
+\section*{Ethics Statement}
+This work uses publicly available metadata and abstracts from the Semantic Scholar Open Research Corpus (S2ORC)~\citep{s2orc}, which is released under the Semantic Scholar Dataset License Agreement. No private, proprietary, or personally identifiable data was collected or used. All trajectory generation was performed using publicly available LLMs, and no human subjects were involved beyond the voluntary participation of graduate-student co-authors in the annotation study described in \cref{sec:quality}.
+
+Generating 120K sensemaking trajectories with a 235B-parameter teacher model, followed by fine-tuning eight model families and running RL post-training, incurs non-trivial computational cost and associated energy consumption. We mitigate this by training each SFT model for only one epoch and restricting RL post-training to the two strongest checkpoints.
+
+We release \datasetName, \modelName weights, and all prompt templates to support reproducibility and downstream research. While sensemaking-based trajectories are designed to improve the quality of AI-assisted scientific ideation, we acknowledge that such tools could be misused to generate plausible-sounding but unverified research proposals at scale. We encourage users to treat generated trajectories as starting points for human-guided research rather than as finished scientific contributions.
+
+\section*{Reproducibility Statement}
+We take several steps to ensure reproducibility. All prompt templates used for trajectory generation (\Target, \Infer) and evaluation are provided in Appendix~\ref{app:pipeline} and in the supplementary code repository. The teacher model used for dataset construction is \texttt{Qwen3-235B-A22B-Instruct-2507}~\citep{yang2025qwen3technicalreport}, and the LLM-as-judge is \texttt{Qwen3.5-35B-A3B-FP8}. Full model configurations, including all backbone variants, hyperparameters (learning rate $10^{-5}$, Adam optimizer, cosine schedule, one epoch, ${\sim}16$K token context length). RL post-training details, including the GRPO configuration, reward model setup, and infrastructure layout, are provided in Appendix~\ref{app:rl_training}. The \datasetName dataset (120K trajectories with matched train/validation/test splits), \modelName model weights, and evaluation code are available at the anonymous repository.\footnote{\url{https://anonymous.4open.science/r/sciphi-prod-F6B6}}
+
+\section*{Acknowledgments}
+This material is based upon work supported by the National Science Foundation (NSF) and the National Artificial Intelligence Research Resource (NAIRR) under Grant No. NAIRR240308. Any opinions, findings, and conclusions or recommendations expressed in this material are those of the authors and do not necessarily reflect the views of NSF or NAIRR.
+
+\bibliography{colm2026_conference}
+\bibliographystyle{colm2026_conference}
+
+\input{tex/appendix}
+
+
+\end{document}

@@ -1,0 +1,227 @@
+% ============================================================
+% method_new.tex  --  Rewritten Method Section for SciSense
+% ============================================================
+% \dk{} is used for author TODO / reviewer comments throughout.
+
+% \input{tex/qualitative_sensemaking}
+
+\begin{figure}[t]
+    \centering 
+    \includegraphics[
+        width=\linewidth,
+        trim={0 3cm 0 3cm},  
+        clip
+    ]{imgs/teaser.pdf}
+    \caption{General Incorporation of Sensemaking into Scientific Research Agents. We explore the Upstream sensemaking phase of research to better emulate the trajectories of thought researchers take prior to generating paper and code artifacts in the Downstream phase.}
+    \label{fig:motivation}
+    \vspace{-5mm}
+\end{figure}
+
+\section{\frameworkName Framework}
+\label{sec:method}
+
+% \dk{Overall framing: this section tells a clear story in five beats:
+% (1) what sensemaking is and why it matters (§\ref{main_sec:preliminaries}),
+% (2) how we formalise the research-discovery problem (§\ref{main_sec:problem_formulation}),
+% (3) how we build the trajectory dataset (§\ref{main_sec:dataset_construction}),
+% (4) how we distil sensemaking into smaller LMs (§\ref{main_sec:model_training}), and
+% (5) how we evaluate the resulting models (§\ref{main_sec:evaluation_protocol}).
+% Ensure Figure~\ref{fig:framework_overview} is finalised before submission.}
+
+\frameworkName is the first sensemaking-based framework for automated scientific discovery that provides end-to-end support—from citation-grounded corpus construction to scalable trajectory learning and downstream evaluation—while remaining fully open-source, as shown in Table~\ref{tab:framework_comparison}.
+The framework operates in three stages---corpus construction, trajectory generation, and model distillation---each grounded in sensemaking principles.
+\cref{main_sec:preliminaries} introduces the sensemaking principle; \cref{main_sec:problem_formulation} formalises the discovery problem; \cref{main_sec:dataset_construction} describes dataset construction; \cref{main_sec:model_training} covers model training; and \cref{main_sec:experiments} defines the evaluation protocol.
+
+
+
+
+
+\subsection{Preliminaries: Sensemaking Principle}
+\label{main_sec:preliminaries}
+
+The \emph{sensemaking principle}~\citep{pirolli2005sensemaking} describes how researchers
+iteratively construct meaning from prior work---collecting, organising, and synthesising evidence
+into coherent, testable, and procedurally grounded research trajectories that persuade others
+through empirical justification.
+We operationalise sensemaking as an ordered sequence of eight stages that mirror the process of a researcher turning a body of literature into a research contribution.
+These eight stages define a \emph{sensemaking trajectory}: a structured,
+record of the intellectual process that transforms a citation neighbourhood into a research
+contribution.
+
+\renewcommand{\arraystretch}{0.6}
+\begin{wraptable}[14]{r}{0.55\columnwidth}
+  \centering
+  \footnotesize
+
+  \begin{tabular}{r l}
+    \midrule
+    \foraging     & Retrieve prior work and gaps \\
+    \shoebox      & Organise extracted evidence \\
+    \schema       & Form initial problem framing \\
+    \hypothesis   & Define testable hypotheses \\
+    \elaboration  & Develop methodological plan \\
+    \questioning  & Assess feasibility and novelty \\
+    \reframe      & Revise formulation or approach \\
+    \presentation & Synthesize final trajectory \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{3pt} % space between table and caption (~1 line)
+  \caption{Sensemaking stages.}
+  \label{main_tab:sensemaking_stages}
+  \vspace{3pt} % space between caption and surrounding text (~1 line)
+\end{wraptable}
+
+% \begin{itemize}[leftmargin=2em, itemsep=2pt, parsep=0pt, topsep=4pt]
+
+% \item \foraging: Collect and retrieve relevant prior work, identifying key findings, limitations,
+% and gaps that motivate new research directions.
+
+% \item \shoebox: Organise extracted information into structured evidence (e.g., observations,
+% assumptions, and constraints) to support downstream reasoning.
+
+% \item \schema: Construct an initial problem framing that connects prior work to a coherent
+% research direction.
+
+% \item \hypothesis: Formulate concrete, testable hypotheses grounded in both prior literature
+% and identified gaps.
+
+% \item \elaboration: Develop detailed, step-by-step experimental and methodological plans
+% that operationalise the hypothesis.
+
+% \item \questioning: Critically assess feasibility, novelty, and potential weaknesses, refining
+% the trajectory through iterative self-evaluation.
+
+% \item \reframe: Revise the problem formulation or approach when inconsistencies or limitations
+% are identified, enabling exploration of alternative directions.
+
+% \item \presentation: Synthesise the full trajectory into a coherent, persuasive research
+% narrative with clear procedural grounding and empirical justification.
+
+% \end{itemize}
+
+
+
+\vspace{-3mm}
+\subsection{Problem Formulation for Automated Scientific Discovery in \frameworkName}
+\label{main_sec:problem_formulation}
+\vspace{-1mm}
+
+The goal of automated scientific discovery is to enable an LLM $\mathcal{M}$ to autonomously
+conduct research by following a scientific pipeline $\mathcal{P}$, analogous to human researchers.
+Following prior work~\citep{lu2024ai,yamada2025ai}, this pipeline consists of four stages:
+ideation and planning ($\mathcal{P}_{\text{plan}}$), experimentation ($\mathcal{P}_{\text{expr}}$),
+analysis ($\mathcal{P}_{\text{analysis}}$), and paper writing ($\mathcal{P}_{\text{write}}$).
+Given contextual information $\mathcal{C} = \{x_\texttt{paper}, x_\texttt{code}\}$, the pipeline
+produces outputs $O := \mathcal{P}(\mathcal{C};\mathcal{M})$, where $O = \{y_\texttt{paper},
+y_\texttt{code}\}$.
+The standard pipeline is formalised as:
+\begin{align*}
+% P &= \mathcal{P}_{\text{plan}}(\mathcal{C}), \quad
+P = \colorbox{gray!20}{$\mathcal{P}_{\text{plan}}(\mathcal{C})$}, \quad
+E = \mathcal{P}_{\text{expr}}(\mathcal{C}, P), \quad
+A = \mathcal{P}_{\text{analysis}}(\mathcal{C}, P, E), \quad
+O = \mathcal{P}_{\text{write}}(\mathcal{C}, P, E, A).
+\end{align*}
+
+The planning stage $\mathcal{P}_{\text{plan}}$ is the critical bottleneck: shallow plans lead to incoherent or template-like downstream outputs.
+\frameworkName addresses this by replacing the shallow plan $P$ with a sensemaking trajectory $S$, which encodes structured, fine-grained procedural knowledge about the research process.
+Let $\mathcal{C}_{\text{cited}}(x_{\texttt{paper}}) = \{c_1, ..., c_N\}$ denote the citation neighborhood of a target paper $x_{\texttt{paper}}$, where $N = \left|\mathcal{C}_{\text{cited}}(x_{\texttt{paper}})\right|$. We define the extended context as $\mathcal{C}' = \mathcal{C} \cup \mathcal{C}_{\text{cited}}(x_{\texttt{paper}})$.
+The \frameworkName pipeline is then:
+\begin{align*}
+% S = \mathcal{P}_{\text{sense}}(\mathcal{C}_\text{cited}), \quad
+S = \colorbox{oc-teal-2}{$\mathcal{P}_{\text{sense}}(\mathcal{C}_\text{cited})$}, \quad
+E = \mathcal{P}_{\text{expr}}(\mathcal{C}', S), \quad
+A = \mathcal{P}_{\text{analysis}}(\mathcal{C}', S, E), \quad
+O = \mathcal{P}_{\text{write}}(\mathcal{C}', S, E, A).
+\end{align*}
+
+The key difference is that $\mathcal{P}_{\text{sense}}$ conditions exclusively on the cited
+works---not on the target paper itself---mimicking the information available to a researcher
+\emph{before} a paper is written.
+% This design enables a clean empirical comparison between trajectory types (in \cref{main_sec:dataset_construction}) and supports rigorous evaluation against the ground-truth target paper.
+
+% \dk{A side-by-side comparison diagram of the standard pipeline and the \frameworkName pipeline
+% (replacing $P$ with $S$) would make this formulation more visually accessible.
+% See Figure~\ref{fig:pipeline_comparison} as a placeholder.}
+
+% \begin{figure}[t]
+% \centering
+% % \dk{Placeholder: side-by-side comparison of (a) standard AI research pipeline and
+% % (b) \frameworkName pipeline, highlighting the replacement of P\_{plan} with P\_{sense}.}
+% \fbox{\rule{0pt}{3cm}\rule{0.9\linewidth}{0pt}}
+% \caption{Comparison of the standard AI research pipeline (left) and the \frameworkName
+% pipeline (right). The key modification is replacing the shallow plan $P$ with a sensemaking
+% trajectory $S$ conditioned on the cited works.
+% \dk{Finalise before submission.}}
+% \label{fig:pipeline_comparison}
+% \end{figure}
+
+\vspace{-3mm}
+\subsection{\datasetName: A Collection of Sensemaking-Based Research Trajectories}
+\label{main_sec:dataset_construction}
+\vspace{-3mm}
+
+We construct \datasetName, a large-scale collection of sensemaking-based research trajectories, comprising two trajectory sets: \Target and \Infer. In all steps of our dataset construction process, we use \texttt{Qwen3-235B-A22B-Instruct-2507}~\citep{yang2025qwen3technicalreport} as our LLM. All prompt templates used in our dataset construction are presented in Appendix~\ref{app:pipeline}.
+
+\textbf{Motivation for Sensemaking-Grounded Corpus Design.}
+We design \datasetName{} to mirror the information structure of real scientific discovery, where researchers reason from a citation neighbourhood rather than from a completed paper. Accordingly, trajectories are grounded in cited works and structured using the eight-stage sensemaking process, which captures how evidence is collected, organized, and transformed into a research contribution. 
+% We further introduce paired \Target and \Infer conditions to disentangle two complementary reasoning modes: backward reconstruction of how a known contribution emerges from prior work, and forward exploration of new directions from the same evidence.
+
+\textbf{Step 1: Corpus and Citation Neighbourhood Collection.}
+We begin by collecting a large-scale academic text corpus from the Semantic Scholar Open Research Corpus (S2ORC)~\citep{s2orc}. Each instance in S2ORC consists of a target paper $x_\texttt{paper}$, its abstract, and rich paper-level metadata, including citation graphs, section boundaries, and inline citation markers. For each target paper $x_\texttt{paper}$, we extract the set of all papers it cites, \ie its \textit{citation neighbourhood} $\mathcal{C}_\text{cited}(x_\texttt{paper})$, which we use for research trajectory generation.
+
+
+\textbf{Step 2: Cited Paper Summary Generation.}
+We prompt an LLM to generate a concise summary $s_i$ for each paper $c_i \in \mathcal{C}_{\text{cited}}$, capturing its core contributions, methods, and key empirical findings. In addition, we generate a concise summary $s_x$ for the target paper $x_\texttt{paper}$, which is later used to construct \Target. Note that these generated summaries are used solely for dataset construction and are not utilized during training or evaluation.
+
+
+\textbf{Step 3: Sensemaking-based Research Trajectory Generation.}
+Given the generated summaries of cited papers $s_i$, we prompt the LLM to produce structured research trajectories that follow the sensemaking principle (in \cref{main_sec:preliminaries}), under two distinct settings:
+
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{imgs/infer_target.pdf}
+    \caption{A comparison between \Target and \Infer research trajectories in \textit{SciSense-Traj}. \Target trajectories attempt to use sensemaking to recover the original paper, whereas \Infer trajectories have no such anchor. This results in higher quality, less diverse \Target and lower quality, more diverse \Infer trajectories.}
+    \label{fig:infer_target_high_level}
+    \vspace{-5mm}
+\end{figure}
+
+\begin{itemize}[leftmargin=1em, itemsep=2pt, parsep=0pt, topsep=4pt]
+
+    \item \textbf{\Target:} Given the summaries of the cited works (\ie $s_1, \ldots, s_N$) and the summary of the target paper $s_x$, we prompt the LLM to reconstruct a principled research process that connects the cited works to the target paper. Since these trajectories are grounded in a known outcome (\ie the target paper), models trained on such trajectories can learn to reconstruct the author's reasoning process with high fidelity.
+
+    \item \textbf{\Infer:} Given the summaries of the cited works (\ie $s_1, \ldots, s_N$), we prompt the LLM to propose novel research directions grounded in the citation neighbourhood $\mathcal{C}_\text{cited}$. These trajectories are designed to capture open-ended ideation, reflecting the stage at which researchers explore diverse possibilities before converging on a specific research direction; accordingly, models trained on such trajectories are expected to explore more diverse research processes.
+    
+    \item \textbf{\Both:} This setting includes both \Target and \Infer, enabling the model to learn both reconstructive reasoning (\ie how the target paper emerges from its cited works) and generative reasoning (\ie how the target paper can inspire future research directions).
+
+\end{itemize}
+
+All these trajectories are represented as markdown-style outputs to ensure structural consistency and alignment with the sensemaking framework. 
+%Section \ref{sec:qual_comparisons} presents examples of \datasetName$_\texttt{Target}$ and \datasetName$_\texttt{Infer}$ for the same citation neighbourhood, respectively. 
+% Appendix \ref{sec:scisense_traj} contains more details on the statistics of SciSense-Traj.
+
+
+\subsection{\modelName: Distilling Sensemaking into Smaller Language Models}
+\label{main_sec:model_training}
+
+To induce a ``sensemaking procedure'' in LLMs, we introduce a new family of LLMs that generate sensemaking-based research trajectories given only the raw text of cited papers, spanning a range of model sizes: \modelName-$\{3, 4, 27, 30, 32, 70\}$B. Specifically, we fine-tune multiple LLM backbones, including Qwen3~\citep{yang2025qwen3technicalreport}, Gemma-3~\citep{gemmateam2025gemma3technicalreport}, and LLaMA~3~\citep{llama3modelcard}, covering both base and instruction-tuned variants.  
+During training, we provide truncated\footnote{To fit the model's context size, we adopt different truncation strategies (Appendix~\ref{app:sft}).} text of the cited papers along with sensemaking-based, trajectory-specific instructions as input, and the model is trained to sequentially generate the corresponding sensemaking-based research trajectory.
+By removing the original paper entirely from the distillation process, we align better to the downstream task of trajectory generation where there is no supervisory signal at inference. This allows us to test something more significant in our evaluations: can we more generally distill the sensemaking procedure into language models? Further, we may also test - how does keeping the citing paper for \Target generations, but not for distillation, meaningfully impact the difference between \Target and \Infer models.
+
+
+
+\begin{figure}[t]
+\centering
+% \dk{Placeholder: add a diagram illustrating the two-stage evaluation pipeline:
+% (1) trajectory quality evaluation (rubric + diversity), and
+% (2) downstream code generation evaluation.}
+\includegraphics[width=\linewidth]{imgs/evaluation_protocol.pdf}
+\caption{Evaluation pipeline for \frameworkName.
+Trajectories are assessed on Upstream characteristics (quality and diversity) as well as Downstream characteristics (utility in paper and code production).
+}\vspace{-4mm}
+\label{fig:eval_pipeline}
+\end{figure}
+
+

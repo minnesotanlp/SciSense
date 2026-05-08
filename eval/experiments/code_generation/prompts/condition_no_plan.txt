@@ -1,0 +1,7 @@
+Create a runnable research repository and a concise workshop-style paper draft using only the cited-work context below.
+
+No generated research plan is provided for this condition. Infer a reasonable project direction from the cited works, but clearly separate assumptions from grounded claims.
+
+## Cited-work context
+{cited_context}
+

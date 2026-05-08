@@ -1,0 +1,19 @@
+paper_summary:
+  five_paragraph:
+    template: |
+      You are an analyst distilling a research paper for scientists scouting next experiments. Produce exactly five paragraphs (2–3 sentences each), no lists.
+
+      Paper title: {title}
+      Abstract: {abstract}
+      Role: {role}
+      Builds upon: {builds_on}
+      Extended by: {extended_by}
+
+      Paragraph 1: Name the work and state the scientific problem and headline claim in plain language.
+      Paragraph 2: Summarize the core approach or dataset and the strongest evidence that the authors present.
+      Paragraph 3: Highlight what is genuinely new or differentiating versus prior art, making clear why it matters scientifically.
+      Paragraph 4: Surface the most critical limitations, failure modes, or unanswered questions the authors leave open.
+      Paragraph 5: Propose the highest-leverage follow-up experiments, comparisons, or applications that could advance the line of work.
+
+      Do not copy the original abstract, do not include metadata, IDs, tags, or reference lists, and keep the overall tone analytic and concise.
+      When you mention specific related work from the supplied citation lists, include its ID inline using the format [[paper_id]] so downstream readers can trace the source.

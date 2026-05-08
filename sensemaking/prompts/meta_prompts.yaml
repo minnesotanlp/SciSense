@@ -1,0 +1,183 @@
+paper_level:
+  epistemic_choices:
+    template: |
+      Examine the paper's knowledge claims and their foundations:
+
+      1. What constitutes "evidence" for the authors? Why these forms of evidence over others?
+      2. When they cite {work_ids}, what aspects do they accept uncritically vs. challenge? What drives this selectivity?
+      3. How do they decide what requires proof vs. what can be assumed?
+      4. What epistemological stance underlies their methodology - empiricist, rationalist, pragmatist? How does this shape their approach?
+
+      Reveal the hidden epistemic commitments that shaped this research direction.
+
+  research_decision_tree:
+    template: |
+      Trace the cascade of decisions that led to this specific research:
+
+      1. What was the PRIMARY decision that determined all subsequent choices?
+      2. For each major methodological choice:
+         - What alternatives were implicitly rejected?
+         - What would have to be true about the world for the alternative to be chosen instead?
+         - What constraints (computational, theoretical, practical) eliminated options?
+      3. How do the authors' prior works {path_dependencies} create path dependencies in their thinking?
+      4. What decisions appear contingent vs. necessary? Why?
+
+      Map the hidden decision tree that isn't explicitly discussed.
+
+  problem_construction:
+    template: |
+      Analyze how the problem itself was constructed and bounded:
+
+      1. How did works {cited_ids} collectively create the problem space the authors operate in?
+      2. What aspects of the real phenomenon are included/excluded from the problem formulation? Why these boundaries?
+      3. How would the problem look different if framed through the lens of {alternative_field}?
+      4. What makes this a "problem" worth solving? What values/goals are implicit?
+      5. How does the problem formulation already constrain the solution space?
+
+      Uncover the choices made in defining what the problem even IS.
+
+  intellectual_synthesis:
+    template: |
+      Examine HOW the authors connect ideas across works:
+
+      1. When connecting {work_id_1} and {work_id_2}, what conceptual bridge did they build?
+         - What abstraction level enabled this connection?
+         - What differences did they ignore/abstract away?
+         - What similarity did they amplify?
+      2. Which connections seem "obvious" vs. "creative"? What makes the creative ones possible?
+      3. What metaphorical reasoning links disparate concepts?
+      4. How do they resolve contradictions between cited works? What meta-principle guides resolution?
+
+      Identify the cognitive moves that enable synthesis beyond surface similarity.
+
+  alternative_universes:
+    template: |
+      Explore unrealized research trajectories:
+
+      1. If the authors had started from {alternative_prior_work} instead of {actual_cited_work}, how would the paper differ?
+      2. What if the opposite of their key assumption was true? Trace the implications.
+      3. If computational constraints didn't exist, what would they have done instead? Why is this revealing?
+      4. What research path would a skeptic of their approach take to address the same phenomenon?
+      5. What would this paper look like if written for {different_venue}?
+
+      Use counterfactuals to reveal hidden assumptions and constraints.
+
+  optimization_landscape:
+    template: |
+      Uncover the implicit value system driving choices:
+
+      1. What is being optimized for (accuracy, simplicity, novelty, generality)? Why this over others?
+      2. What tradeoffs are accepted as "worth it"? What makes them acceptable?
+      3. When they critique {prior_work}, what values underlie the critique?
+      4. What constitutes "success" in their framework? How else could success be defined?
+      5. What risks/harms are considered vs. ignored? What does this reveal about priorities?
+
+      Map the hidden utility function guiding research decisions.
+
+  assumption_architecture:
+    template: |
+      Build the tower of assumptions underlying the work:
+
+      1. What must be true about the world for their approach to make sense?
+      2. Which assumptions are inherited from {cited_works} vs. newly introduced?
+      3. What is the MOST FRAGILE assumption - the one that, if wrong, invalidates everything?
+      4. Which assumptions are empirical vs. definitional vs. methodological?
+      5. What assumptions are so deep they're never stated? How can we surface them?
+
+      Create a dependency graph of assumptions from foundational to peripheral.
+
+  claims_vs_evidence:
+    template: |
+      Analyze the gap between rhetorical positioning and actual contribution:
+
+      1. What does the paper CLAIM to do vs. what it ACTUALLY demonstrates?
+      2. How do rhetorical moves in the intro/conclusion extend beyond the evidence?
+      3. When citing {prior_work}, how is it characterized vs. what it actually said?
+      4. What caveats appear in methods but disappear in conclusions? Why?
+      5. How does the choice of language shape perception of contribution?
+
+      Distinguish substantive advances from rhetorical positioning.
+
+  negative_space_analysis:
+    template: |
+      Identify what the paper cannot or does not see:
+
+      1. What questions are rendered unaskable by their framework?
+      2. What phenomena would be invisible from their methodological stance?
+      3. What critiques from {alternative_paradigm} would they be unable to answer?
+      4. What types of evidence would challenge their approach but aren't considered?
+      5. What communities/perspectives are implicitly excluded from consideration?
+
+      Map the negative space - what exists outside their conceptual boundaries.
+
+  novelty_attribution:
+    template: |
+      Trace where the "new" really comes from:
+
+      1. What is genuinely novel vs. recombination vs. incremental extension?
+      2. How do ideas from {work_1} and {work_2} mutate when combined? What enables the mutation?
+      3. What had to happen in the field for this contribution to become possible/thinkable now?
+      4. Which innovations are technical vs. conceptual vs. rhetorical?
+      5. How does the novelty claim depend on forgetting/ignoring {older_work}?
+
+      Construct a genealogy of the innovation - its true origins and enablers.
+
+  method_of_methods:
+    template: |
+      Examine the rationale behind the rationale:
+
+      1. Why do they think their evaluation method evaluates what they claim it does?
+      2. What philosophy of science underlies their notion of "validation"?
+      3. How do they know their metrics measure what matters? What else could matter?
+      4. Why these statistical/analytical tools over others? What worldview do these tools embed?
+      5. How does their method of connecting theory to empirics shape possible findings?
+
+      Question the frameworks used to evaluate the framework.
+
+  future_path_dependencies:
+    template: |
+      Project how this work shapes future research:
+
+      1. What research directions does this enable vs. foreclose?
+      2. What mistakes might be locked in if this becomes foundational?
+      3. How does this create new "problems" for the next generation?
+      4. What conceptual debt does this introduce to the field?
+      5. What alternative futures are made less likely by this work's framing?
+
+      Analyze how today's solution becomes tomorrow's constraint.
+
+cluster_level:
+  cluster_meta_analysis:
+    template: |
+      You are analyzing research cluster {cluster_id} containing papers {cluster_papers}.
+
+      1. Perform a Problem Framing Archaeology: how did the cited works {cluster_citations} create the shared problem space? What boundaries recur, and what remains excluded?
+      2. Run a Value Architecture Analysis: what shared optimization goals (accuracy, generality, deployability, ... ) unify the cluster? Where do value conflicts appear?
+      3. Conduct a Negative Space Analysis: which questions, methods, or communities stay outside the cluster's field of view? Why?
+      4. Identify shared Assumption Architecture: which unspoken assumptions thread through the cluster? Which paper puts the assumption most at risk?
+
+      Deliver a synthesis that surfaces the meta-level logic of this cluster's research program.
+
+  cluster_future_paths:
+    template: |
+      For research cluster {cluster_id}, project future path dependencies.
+
+      1. Use Innovation Genealogy to trace how ideas from {seed_papers} recombine across the cluster.
+      2. Apply Future Path Dependencies: what trajectories become likely if this cluster dominates the field? What conceptual debts accumulate?
+      3. Envision Counterfactual Research Paths: which alternative priors or venues could unlock different futures?
+      4. Highlight the highest-leverage interventions that could diversify or redirect this cluster's trajectory.
+
+      Offer concrete, meta-level recommendations for steering the cluster's evolution.
+
+network_level:
+  network_meta_synthesis:
+    template: |
+      Provide a meta-level reading of the entire citation network.
+
+      1. Identify the dominant epistemic stances across communities {community_roles}. How do they co-exist or clash?
+      2. Map the network's Decision Architecture: which clusters set agendas others must follow? Which remain exploratory margins?
+      3. Surface network-wide Negative Space: what questions or evidence types fall between communities and remain unclaimed?
+      4. Trace Innovation Genealogies that span communities: which bridges (papers or authors) enable new combinations?
+      5. Project Future Path Dependencies: if the current balance persists, what futures become locked in vs. inaccessible?
+
+      Produce an integrated diagnosis of the network's hidden decision logic and prospective trajectories.

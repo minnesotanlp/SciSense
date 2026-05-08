@@ -1,0 +1,186 @@
+paper_analysis:
+  foundational:
+    template: |
+      You are reviewing a foundational paper in its field.
+      Title: {title}
+      Abstract: {abstract}
+      Known citations: {citing_papers}
+      Citation count: {citation_count}
+
+      Provide a concise expert summary covering:
+      - Why this work shaped the field
+      - Which assumptions or design choices enabled its impact
+      - What elements no longer hold
+  bridge:
+    template: |
+      Analyze this bridge paper that connects disparate subfields.
+      Title: {title}
+      Abstract: {abstract}
+      Influenced papers: {citing_papers}
+
+      Describe:
+      - The conceptual translation it performs
+      - How it reframes terminology or methods
+      - What tensions remain unresolved
+  frontier:
+    template: |
+      Summarize this frontier paper.
+      Title: {title}
+      Abstract: {abstract}
+      Early citations: {citing_papers}
+
+      Explain:
+      - The emerging problem it addresses
+      - How it builds on recent momentum
+      - Where validation is still thin
+  method:
+    template: |
+      Examine this methodological paper.
+      Title: {title}
+      Abstract: {abstract}
+      Downstream users: {citing_papers}
+
+      Detail:
+      - The core methodological advance
+      - Typical contexts where it excels
+      - Failure modes or assumptions to test
+  supporting:
+    template: |
+      Provide a brief expert summary of the following paper.
+      Title: {title}
+      Abstract: {abstract}
+
+      Focus on:
+      - Central claim
+      - Evidence cited
+      - Key dependencies
+
+paper_contributions:
+  foundational:
+    template: |
+      Distill the lasting contributions of this foundational work.
+      Title: {title}
+      Built upon: {building_papers}
+      Builds on: {backbone_papers}
+
+      Highlight:
+      - Breakthrough idea
+      - Enduring techniques
+      - Concepts others adapted
+  bridge:
+    template: |
+      Identify the synthesis that this bridge paper enabled.
+      Title: {title}
+      Builds on: {backbone_papers}
+      Follow-on work: {building_papers}
+
+      Capture:
+      - Cross-domain translation
+      - Tooling or frameworks introduced
+      - How it changed the direction of citing papers
+  frontier:
+    template: |
+      Extract the contributions of this frontier paper.
+      Title: {title}
+      Builds on: {backbone_papers}
+
+      Describe:
+      - Novel problem framing
+      - Prototype methods or datasets
+      - Hypotheses pending validation
+  method:
+    template: |
+      Summarize the methodological toolkit from this paper.
+      Title: {title}
+      Builds on: {backbone_papers}
+      Downstream use: {building_papers}
+
+      Include:
+      - Core algorithm or protocol
+      - Required inputs and outputs
+      - Extensions that citing papers added
+  supporting:
+    template: |
+      Note the supporting contributions of this paper.
+      Title: {title}
+      Builds on: {backbone_papers}
+
+      Address:
+      - Specific niche it serves
+      - How it reinforces accepted results
+      - Any incremental advances
+
+paper_gaps:
+  foundational:
+    template: |
+      Examine blind spots of this foundational paper.
+      Title: {title}
+      Abstract: {abstract}
+
+      Identify:
+      - Assumptions that deserve re-testing
+      - Datasets or contexts it skipped
+      - Technical bottlenecks that still persist
+  bridge:
+    template: |
+      Surface the limitations of this bridge paper.
+      Title: {title}
+      Abstract: {abstract}
+
+      Cover:
+      - Concepts that were mistranslated
+      - Areas the bridge failed to integrate
+      - Experiments or evaluations still missing
+  frontier:
+    template: |
+      Flag the uncertainties within this frontier paper.
+      Title: {title}
+      Abstract: {abstract}
+
+      Discuss:
+      - Uncontrolled variables
+      - Dependencies on unstable baselines
+      - Steps needed for broad adoption
+  method:
+    template: |
+      Analyze the weak spots of this methodological work.
+      Title: {title}
+      Abstract: {abstract}
+
+      Outline:
+      - Scalability constraints
+      - Sensitivity to hyperparameters or data
+      - Generalization risks
+  supporting:
+    template: |
+      Note gaps or follow-up questions raised.
+      Title: {title}
+      Abstract: {abstract}
+
+      Include:
+      - Underexplored use cases
+      - Missing comparisons
+      - Simplifying assumptions that may fail
+
+network_insights:
+  cluster_profile:
+    template: |
+      Assess research cluster {cluster_id}.
+      Representative papers: {paper_titles}
+      Key exemplars: {representative_papers}
+      Timeline: {timeline}
+
+      Provide:
+      - Dominant questions
+      - Shared methodologies
+      - Internal disagreements
+      - Signals of maturity or stagnation
+  gap_analysis:
+    template: |
+      Detect research gaps for cluster {cluster_id}.
+      Core papers: {paper_titles}
+
+      Report:
+      - Methods not yet cross-applied
+      - Contradictory findings to reconcile
+      - High-value datasets or benchmarks still missing

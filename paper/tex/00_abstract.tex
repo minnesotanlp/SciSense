@@ -1,0 +1,24 @@
+
+
+% Scientific discovery is an extended ideation process---not a single act of insight.
+% Researchers survey prior literature, form hypotheses, and revise their thinking long before committing to an implementation.
+% However, prior studies have largely treated this ideation process as a brief preamble, whereas human researchers often devote significant effort to the ideation process.
+\begin{abstract}
+Scientific discovery is an extended process of ideation—surveying prior work, forming hypotheses, and refining reasoning—yet existing approaches treat this phase as a brief preamble despite its central role in research.
+We introduce \frameworkName, a sensemaking-grounded framework that operationalizes ideation as a structured sequence of eight cognitive stages \citep{pirolli2005sensemaking}. We construct \datasetName, a 100K-scale dataset of citation-conditioned research trajectories in two modes: \Target, where an LLM reconstructs the ideation path leading to a known paper from its cited works, and \Infer, where the LLM proposes novel directions from the same citations. We distill these into \modelName, a family of sensemaking LLMs spanning 3B to 70B parameters.
+Contrary to the assumption that looser supervision promotes greater exploration, \Target-trained models achieve a 2.0\% improvement in  trajectory quality over \Infer-trained models while also producing more novel and diverse outputs. This advantage propagates downstream: coding agents conditioned on \Target trajectories produce research artifacts with higher executability and quality than those conditioned on \Infer trajectories.
+This suggests that targeted ideation reduces cognitive burden on downstream agents, freeing them to explore more creatively. \frameworkName offers both a practical tool for augmenting LLM-driven research workflows and a principled testbed for studying how  planning shapes scientific discovery.
+\end{abstract} 
+
+% conditioned solely on a paper's citation neighbourhood.
+% Yet current LLM-driven research agents treat this upstream planning stage as a brief preamble, leaving the quality of scientific ideation largely unmeasured.
+% We introduce \frameworkName, a framework that operationalises scientific ideation as \emph{sensemaking}---an eight-stage cognitive scaffold (foraging, schema, hypothesis, elaboration, questioning, reframing, and synthesis) conditioned solely on a paper's citation neighbourhood.
+% This controlled formulation isolates planning from execution and enables rigorous comparison of supervision regimes.
+% Using \frameworkName{}, we construct \textsc{SciSense-Traj}, a dataset of $\sim$100K research trajectories, generated in two complementary modes: \emph{Target} trajectories that reconstruct how cited works plausibly led to a known paper, and \emph{Infer} trajectories that propose open-ended forward directions from the same citations.
+% We distill these trajectories into \textsc{SciSense-LM}, a suite of smaller language models.
+% Sensemaking-guided fine-tuning substantially outperforms unguided baselines across all model families and scales, confirming that the structured scaffold provides signal not recoverable by zero-shot prompting.
+% Contrary to the intuition that looser constraints (\emph{Infer}) yield greater exploration, models trained on \emph{Target} (reconstructive) trajectories consistently produce outputs that are \emph{more} novel, more diverse, and higher quality than those trained on Infer (open-ended) trajectories.
+% The sole exception is citation grounding, where open-ended training preserves stronger ties to prior work.
+% This advantage propagates downstream: conditioning a coding agent on Target trajectories yields higher execution success, stronger plan-artifact alignment, and greater artifact diversity, while combining both trajectory types achieves the highest overall quality.
+% These results establish that tighter, outcome-anchored supervision prevents template collapse and forces models to learn more specific, differentiated research directions---challenging the assumption that open-endedness is a prerequisite for creativity in AI-assisted discovery.
+% We publicly release our code, data, and models.
