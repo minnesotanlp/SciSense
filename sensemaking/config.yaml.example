@@ -1,0 +1,50 @@
+# SciSense sensemaking configuration template.
+# Copy to config.yaml and fill in paths for your environment.
+
+network:
+  max_depth: 1
+  max_papers_per_level: 15
+  min_citation_count: 0
+
+analysis:
+  centrality_algorithms: ["betweenness", "pagerank"]
+  community_algorithm: "louvain"
+
+prompts:
+  # Path to local model weights OR HuggingFace model ID (e.g. "Qwen/Qwen3-235B-A22B-Instruct-2507")
+  model: "/path/to/hf_cache/hub/models--Qwen--Qwen3-235B-A22B-Instruct-2507/snapshots/<hash>"
+  port: 9001
+  temperature: 1.0
+  max_tokens: 5000
+  enabled: true
+
+export:
+  root: "/path/to/outputs"
+  job_name: "run_name"
+
+# Path to S2ORC dataset directory
+dataset_path: "/path/to/s2orc"
+
+# Directory containing prompt template files
+prompt_templates_dir: "/path/to/sensemaking/prompts"
+
+# Hash table mapping S2ORC paper IDs to file paths
+hash_path: "/path/to/hash_tables/s2orc_to_file.json"
+
+# Precomputed cited-by mapping
+cited_by_map_path: "/path/to/hash_tables/cited_by_map.json"
+
+# Set to true when running on a DGX/Slurm cluster
+dgx: false
+
+# "forward" (papers that cite the seed) or "backward" (papers the seed cites)
+citation_direction: "forward"
+
+# JSON file listing paper IDs to process
+paper_ids: "/path/to/starting_indices.json"
+
+# Limit concurrent API connections (tune to your server capacity)
+max_concurrent_connections: 64
+
+# Stop after this many plans (null = unlimited)
+max_research_plans: 250000
